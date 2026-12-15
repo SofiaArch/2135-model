@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>中油綠能研發大樓 2135 模型標註</title>
+<link rel="stylesheet" href="https://developer.api.autodesk.com/modelderivative/v2/viewers/7.*/style.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+#top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 16px;background:#fff;border-bottom:1px solid #ddd;position:relative;z-index:30}
+#top .tt{min-width:0}#top .tt b{display:block;font-size:16px;color:#1a237e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#top .tt span{font-size:11px;color:#666}
+#top .lg{display:flex;align-items:center;gap:10px;flex:none}#top .lg img{height:38px;width:auto;display:block}
+#main{flex:1;display:flex;min-height:0}
+body{font-family:"Microsoft JhengHei",system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;color:#222;font-size:13px}
+#stage{flex:1;position:relative;min-width:0;overflow:hidden;isolation:isolate}
+#viewer,#overlay{position:absolute;inset:0}
+#overlay{pointer-events:none;z-index:5;overflow:hidden}
+#redline{position:absolute;inset:0;width:100%;height:100%}
+.pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;background:#1a237e;color:#fff;border-radius:10px 10px 10px 0;padding:2px 7px;font-size:11px;white-space:nowrap}
+.pin.new{background:#e65100}
+#status{position:absolute;top:12px;left:12px;z-index:6;background:#fff;border:1px solid #ddd;border-radius:6px;padding:8px 12px;max-width:70%;white-space:pre-line}
+#reset{position:absolute;left:12px;bottom:12px;z-index:6}
+aside{width:390px;display:flex;flex-direction:column;border-left:1px solid #ddd;background:#fff;position:relative;z-index:20}
+header{background:#1a237e;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:18px}
+header button{background:none;border:1px solid #ffffff66;color:#fff;border-radius:5px;padding:3px 9px;cursor:pointer}
+nav{display:flex;border-bottom:1px solid #ddd}
+nav button{flex:1;padding:10px;border:0;background:none;cursor:pointer;border-bottom:3px solid transparent;font:inherit}
+nav button.on{border-color:#1a237e;font-weight:700;color:#1a237e}
+section{display:none;flex:1;overflow-y:auto;padding:14px}
+section.on{display:block}
+label{display:block;margin:8px 0 3px;color:#555}
+input,textarea,select{width:100%;padding:7px 9px;border:1px solid #ccc;border-radius:5px;font:inherit}
+textarea{min-height:56px;resize:vertical}
+button.main{width:100%;margin-top:10px;padding:9px;border:0;border-radius:6px;background:#1a237e;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button.main:disabled{opacity:.5}
+button.small{border:1px solid #bbb;background:#fff;border-radius:5px;padding:3px 9px;cursor:pointer;font:inherit;font-size:12px}
+.coord{background:#e8f1fd;padding:7px 9px;border-radius:5px;margin-top:6px}
+.card{border:1px solid #e2e2e2;border-left:4px solid #1a237e;border-radius:6px;padding:9px 10px;margin-top:10px;cursor:pointer}
+.card.on{background:#f3f5ff;border-color:#1a237e}
+.meta{color:#888;font-size:11px;margin-top:3px}
+.rep{background:#f4f4f4;border-radius:5px;padding:6px 8px;margin-top:6px;white-space:pre-wrap}
+.group{margin-top:12px;font-weight:700;color:#1a237e}
+.card.cp{padding:6px 9px;margin-top:6px;overflow:hidden}
+.card .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.card.on .t{white-space:normal}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#e65100}
+.dot.none{background:#546e7a}.dot.replied{background:#2e7d32}.dot.closed{background:#9e9e9e}
+.card.st-none{border-left-color:#546e7a}.card.st-closed{border-left-color:#bdbdbd;opacity:.85}.card.st-replied{border-left-color:#2e7d32}.card.st-wait{border-left-color:#e65100}
+.gh{margin-top:12px;font-weight:700;color:#1a237e;cursor:pointer;user-select:none}
+.gh .car{display:inline-block;width:14px;font-size:11px}
+#annSum{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}
+.sc{border:1px solid #bbb;background:#fff;border-radius:14px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}
+.sc.on{background:#1a237e;color:#fff;border-color:#1a237e}
+.sc b{margin-left:4px}
+.delwrap{margin-top:10px;text-align:right}
+.rbox{position:absolute;inset:0;background:#fff;z-index:50;display:none;flex-direction:column;padding:14px;overflow:auto}
+.rbox.on{display:flex}
+.rbox h3{margin:0 0 8px;color:#1a237e}
+.rbox .row{margin-top:10px}
+.rbox .btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.rbox .btns button{flex:1}
+.card .vl{margin-left:6px;font-size:12px;white-space:nowrap}
+.card.st-std{border-left-color:#1565c0}
+.gh .pc{color:#e65100;font-weight:400;font-size:12px;margin-left:6px}
+.del{border:0;background:none;color:#b0b0b0;font-size:11px;cursor:pointer;text-decoration:underline}
+.tag{float:right;font-size:11px;border-radius:8px;padding:0 7px;background:#fff3e0;color:#e65100}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12px}
+td,th{border-bottom:1px solid #eee;padding:4px;text-align:left}
+td input{padding:3px 5px;font-size:12px}
+.chks{display:flex;flex-wrap:wrap;gap:4px 12px}
+.chk{display:inline-flex;align-items:center;gap:4px;margin:0;color:#222;cursor:pointer}
+.chk input{width:auto;padding:0}
+.chks.sm{margin-top:4px;font-size:12px}
+.chips{margin-top:5px;display:flex;flex-wrap:wrap;gap:4px}
+.ac{font-size:11px;border-radius:9px;padding:1px 8px}
+.ac.ok{background:#e8f5e9;color:#2e7d32}.ac.wait{background:#fff3e0;color:#e65100}
+.asgbox{margin-top:8px;padding-top:6px;border-top:1px dashed #ccc}
+#filters{border-top:1px solid #ddd;background:#fafafa;padding:8px 10px}
+#fInfo{font-size:12px;color:#555;margin-bottom:6px;min-height:16px}
+#fBtns{display:flex;flex-wrap:wrap;gap:5px}
+.fc{border:1px solid #bbb;background:#fff;border-radius:14px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}
+.fc.on{background:#1a237e;color:#fff;border-color:#1a237e}
+.fc .n{background:#e65100;color:#fff;border-radius:8px;padding:0 6px;margin-left:5px;font-size:11px}
+.mbox{border:1px solid #d8dbef;background:#f6f7fd;border-radius:8px;padding:10px;margin-bottom:14px}
+.bar{height:10px;background:#e0e0e0;border-radius:5px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;background:#1a237e;transition:width .3s}
+#mLog{max-height:130px;overflow:auto;margin-top:6px;white-space:pre-wrap}
+.mrow{display:flex;justify-content:space-between;align-items:center;gap:6px;border-top:1px solid #e6e6e6;padding:5px 0;font-size:12px}
+.badge{font-size:11px;border-radius:8px;padding:0 7px;background:#e8f5e9;color:#2e7d32}
+.badge.w{background:#fff3e0;color:#e65100}.badge.f{background:#ffebee;color:#c62828}
+#drop{border:2px dashed #aab;border-radius:8px;padding:24px;text-align:center;cursor:pointer}
+@media(max-width:800px){#main{flex-direction:column}#stage{height:55vh;flex:none}aside{width:100%;flex:1;min-height:0}#top{padding:5px 10px}#top .tt b{font-size:13px}#top .lg img{height:28px}#top .lg{gap:6px}}
+</style>
+</head>
+<body>
+<div id="top"><div class="tt"><b>中油綠能研發大樓施工設計釋疑平台</b><span>2135 模型標註</span></div><div class="lg"><img src="https://model-window-3tytipl.sofia0328.chatgpt.site/assets/baf-logo.jpg" alt="九典聯合建築師事務所" onerror="this.style.display='none'"><img src="https://model-window-3tytipl.sofia0328.chatgpt.site/assets/cpc-logo.png" alt="台灣中油" onerror="this.style.display='none'"><img src="https://model-window-3tytipl.sofia0328.chatgpt.site/assets/gtri-logo.jpg" alt="台灣中油綠能科技研究所" onerror="this.style.display='none'"></div></div>
+<div id="main">
+<div id="stage">
+  <div id="viewer"></div>
+  <div id="overlay"><svg id="redline"></svg><div id="pins"></div></div>
+  <div id="status">載入中…</div>
+  <button id="reset" class="small">清除剖切／回全景</button>
+</div>
+<aside>
+  <header><div><h1>模型標註</h1><div id="modelInfo" style="font-size:11px;opacity:.85;margin-top:2px"></div></div><span><button id="repBtn">下載報告</button> <button id="reload">重新整理</button> <button id="gear">設定</button></span></header>
+  <nav><button data-t="ann" class="on">標註</button><button data-t="vp">視點</button><button data-t="up">上傳</button></nav>
+  <section id="ann" class="on">
+    <div class="coord" id="coord">點一下模型取得座標</div>
+    <label>RFI 編號</label><input id="aRfi" placeholder="例：RFI-FC-022">
+    <label>標註文字 *</label><textarea id="aText"></textarea>
+    <label>標註單位 *</label><input id="aUnit" list="units" placeholder="例：九典"><datalist id="units"></datalist>
+    <label>指定回覆單位（可複選）</label><div class="chks" id="aAssign"></div>
+    <button class="main" id="aAdd">新增標註</button>
+    <input id="annFind" placeholder="搜尋標註內容、編號、RFI、單位" style="margin-top:14px">
+    <div id="annList"></div>
+  </section>
+  <section id="vp">
+    <input id="vpFind" placeholder="搜尋 RFI 編號、視點名稱、群組">
+    <div id="vpList"></div>
+  </section>
+  <section id="up">
+    <div class="mbox"><b>模型更新</b>
+      <div class="meta" id="mCur"></div>
+      <label>選擇新的 .nwd 檔</label><input type="file" id="nwdFile" accept=".nwd">
+      <label>模型版本（會從檔名帶入，可修改）</label><input id="mVer" placeholder="例：2026.12.15">
+      <button class="main" id="mGo">上傳並轉檔</button>
+      <div id="mProg" style="display:none"><div class="bar"><i id="mFill"></i></div><div class="meta" id="mPct"></div><div class="meta" id="mLog"></div></div>
+      <div id="mHist"></div>
+    </div>
+    <b>視點 XML</b>
+    <div id="drop" style="margin-top:6px">拖放 Navisworks 視點 XML 到這裡，或點擊選擇<input type="file" id="file" accept=".xml" multiple hidden></div>
+    <div id="preview"></div>
+  </section>
+  <div class="rbox" id="repBox">
+    <h3>下載報告（含截圖與回覆）</h3>
+    <div class="meta">依單位分組，每個單位一章；同一項目指定給多個單位時，會在各單位章節各出現一次。</div>
+    <div class="row"><label>範圍</label><select id="rUnit"></select></div>
+    <div class="row chks"><label class="chk"><input type="checkbox" id="rVp" checked> 包含視點</label>
+      <label class="chk"><input type="checkbox" id="rClosed" checked> 包含已結案</label></div>
+    <div class="meta" id="rCount" style="margin-top:8px"></div>
+    <div class="bar" id="rBarWrap" style="display:none"><i id="rFill"></i></div>
+    <div class="meta" id="rMsg"></div>
+    <div class="btns"><button class="main" id="rGo">產生報告</button><button class="small" id="rClose">關閉</button></div>
+    <div class="btns" id="rOut" style="display:none"><button class="main" id="rOpen">開啟報告（可列印／存成 PDF）</button><button class="small" id="rSave" style="flex:none;padding:9px 12px">下載檔案</button></div>
+  </div>
+  <div id="filters"><div id="fInfo"></div><div id="fBtns"></div></div>
+</aside>
+</div>
+
+<script src="https://developer.api.autodesk.com/modelderivative/v2/viewers/7.*/viewer3D.min.js"></script>
+<script id="core">
+/* ===== 與畫面無關的計算 ===== */
+var UNITS = ['九典', '建巨', '寶翔', '格林', '黃苑', '豐譽', '正龍'];
+var FT = 0.3048;
+var UNIT_M = { ft: FT, m: 1, mm: 0.001, cm: 0.01, in: 0.0254 };
+
+function rfiId(kind, n) { return 'RFI-' + kind.toUpperCase() + '-' + String(parseInt(n, 10)).padStart(3, '0'); }
+
+// 支援 RFI-JC-090、RFI-FC-51、RFI-FC-090,91,92
+function findRfis(s) {
+  var re = /RFI[-_ ]?([JF]C)[-_ ]?(\d{1,4})((?:\s*[,、，&]\s*\d{1,4}(?!\d))*)/gi, m, list = [];
+  while ((m = re.exec(s || ''))) {
+    [m[2]].concat((m[3].match(/\d+/g)) || []).forEach(function (n) {
+      var id = rfiId(m[1], n);
+      if (list.indexOf(id) < 0) list.push(id);
+    });
+  }
+  return list;
+}
+
+// 優先序：視點名稱 → 資料夾 → 檔名（多個時用視點名稱尾碼對號）
+function assignRfi(name, group, file) {
+  var a = findRfis(name); if (a.length) return a[0];
+  a = findRfis(group);    if (a.length) return a[0];
+  a = findRfis(file);
+  if (a.length === 1) return a[0];
+  var tail = (name.match(/(\d+)\s*$/) || [])[1];
+  var hit = a.filter(function (id) { return tail && parseInt(id.split('-')[2], 10) === parseInt(tail, 10); });
+  return hit.length === 1 ? hit[0] : '';
+}
+
+function versionOf(modelName) {
+  var m = modelName.match(/(20\d\d)\.(\d\d)\.(\d\d)/);
+  if (m) return m[0];
+  m = modelName.match(/(?:^|[_-])(2\d)(\d\d)(\d\d)(?!\d)/);
+  return m ? '20' + m[1] + '.' + m[2] + '.' + m[3] : '';
+}
+
+// 紅線文字裡有「指定回覆」時，把文字中出現的公司名稱當成指派
+function unitsFromTexts(texts) {
+  if (!texts.some(function (t) { return t.indexOf('指定回覆') >= 0; })) return [];
+  var all = texts.join(' ');
+  return UNITS.filter(function (u) { return all.indexOf(u) >= 0; });
+}
+
+function parseExchange(text, fileName) {
+  var doc = new DOMParser().parseFromString(text, 'text/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('XML 格式錯誤');
+  var root = doc.documentElement;
+  var unit = root.getAttribute('units') || 'ft', model = root.getAttribute('filename') || '';
+  return Array.from(doc.getElementsByTagName('view')).map(function (v) {
+    var folders = [], p = v.parentElement;
+    while (p) { if (p.tagName === 'viewfolder') folders.unshift(p.getAttribute('name')); p = p.parentElement; }
+    var pos = v.querySelector('camera > position > pos3f');
+    var texts = Array.from(v.querySelectorAll('rltext > text')).map(function (t) { return t.textContent; });
+    var red = v.querySelector('redlines');
+    var name = v.getAttribute('name') || '未命名', group = folders.join(' / ');
+    return {
+      guid: v.getAttribute('guid'), name: name, group: group,
+      rfi: assignRfi(name, group, fileName),
+      assign: unitsFromTexts(texts), annotation: texts.join('；'), markCount: red ? red.children.length : 0,
+      modelVersion: versionOf(model), sourceModel: model, unit: unit,
+      cameraX: pos ? +(+pos.getAttribute('x')).toFixed(6) : '', cameraY: pos ? +(+pos.getAttribute('y')).toFixed(6) : '',
+      cameraZ: pos ? +(+pos.getAttribute('z')).toFixed(6) : '', fileName: fileName,
+      xml: new XMLSerializer().serializeToString(v).replace(/>\s+</g, '><').replace(/ xmlns(:\w+)?="[^"]*"/g, '')
+    };
+  });
+}
+
+function rotate(q, v) {
+  var x = q[0], y = q[1], z = q[2], w = q[3];
+  var tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
+  return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx];
+}
+
+// XML 世界座標 → Viewer 座標：先換成模型單位，再扣掉 globalOffset
+function viewFromXml(xml, unit, scale, off) {
+  var v = new DOMParser().parseFromString(xml, 'text/xml').documentElement;
+  var k = (UNIT_M[unit] || FT) / scale;
+  var cam = v.querySelector('camera'), vp = v.querySelector('viewpoint');
+  var num = function (el, a) { return parseFloat(el.getAttribute(a)); };
+  var pos = cam.querySelector('position > pos3f'), qe = cam.querySelector('rotation > quaternion');
+  var q = ['a', 'b', 'c', 'd'].map(function (a) { return num(qe, a); });
+  var eye = [num(pos, 'x') * k - off.x, num(pos, 'y') * k - off.y, num(pos, 'z') * k - off.z];
+  var dir = rotate(q, [0, 0, -1]), up = rotate(q, [0, 1, 0]);
+  var dist = (num(vp, 'focal') || 30) * k;
+  var ortho = cam.getAttribute('projection') === 'ortho';
+  var planes = [];
+  var set = v.querySelector('clipplaneset');
+  if (set && set.getAttribute('enabled') === '1') {
+    v.querySelectorAll('clipplane[state="enabled"] > plane').forEach(function (pl) {
+      var n = pl.querySelector('vec3f');
+      var nx = num(n, 'x'), ny = num(n, 'y'), nz = num(n, 'z');
+      // Navisworks 隱藏 n·p < d；Viewer 隱藏 a·p + w > 0
+      planes.push([-nx, -ny, -nz, num(pl, 'distance') * k - (nx * off.x + ny * off.y + nz * off.z)]);
+    });
+  }
+  var marks = [];
+  v.querySelectorAll('redlines > *').forEach(function (r) {
+    var c = r.querySelector('colour');
+    var rgb = 'rgb(' + ['red', 'green', 'blue'].map(function (a) { return Math.round((c ? num(c, a) : 0) * 255); }).join(',') + ')';
+    var pts = Array.from(r.querySelectorAll('pos2f')).map(function (p) { return [num(p, 'x'), num(p, 'y')]; });
+    var t = r.querySelector('text');
+    marks.push({ type: r.tagName, color: rgb, pts: pts, text: t ? t.textContent : '' });
+  });
+  var height = num(cam, 'height');
+  return {
+    eye: eye, up: up, target: [eye[0] + dir[0] * dist, eye[1] + dir[1] * dist, eye[2] + dir[2] * dist],
+    dist: dist, ortho: ortho, fov: ortho ? 45 : height * 180 / Math.PI, orthoHeight: ortho ? height * k : dist,
+    planeHeight: ortho ? height : 2 * Math.tan(height / 2), planes: planes, marks: marks
+  };
+}
+
+function toWorldM(p, scale, off) {
+  return { x: (p.x + off.x) * scale, y: (p.y + off.y) * scale, z: (p.z + off.z) * scale };
+}
+// 舊資料（沒有「座標基準」）存的是 Viewer 內部座標
+function annToLocal(a, scale, off) {
+  var x = parseFloat(a['X（m）']), y = parseFloat(a['Y（m）']), z = parseFloat(a['Z（m）']);
+  if ([x, y, z].some(isNaN)) return null;
+  if (a['座標基準'] !== 'WORLD_M') return { x: x, y: y, z: z };
+  return { x: x / scale - off.x, y: y / scale - off.y, z: z / scale - off.z };
+}
+</script>
+
+<script>
+var CFG = {
+  url: 'https://script.google.com/macros/s/AKfycbwmiMlHZX3DzBin615ZwkIIHwF2ReLoDgL5ywFd3OUI6DOHvXPCJI7nH2O-cDPikY1u/exec',
+  urn: 'dXJuOmFkc2sub2JqZWN0czpvcy5vYmplY3Q6YmFmLTIxMzUtbndkLyVFNCVCOCVBRCVFNiVCMiVCOS0lRTYlOTUlQjQlRTUlOTAlODglRTYlQTglQTElRTUlOUUlOEJfMjAyNi4xMS4xNi5ud2Q=',
+  version: '2026.11.16',
+  batch: 25,                 // 每次向 APS 要幾段上傳網址（上限 25）
+  minPart: 20 * 1024 * 1024  // 每段至少 20MB
+};
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) {} return v || ''; }
+
+var filter = '';   // '' 全部、單位名、'__none' 未指定
+function chks(cls, sel) {
+  return UNITS.map(function (u) {
+    return '<label class="chk"><input type="checkbox" class="' + cls + '" value="' + u + '"' + (sel.indexOf(u) >= 0 ? ' checked' : '') + '> ' + u + '</label>';
+  }).join('');
+}
+function curModel() { return (data.model && data.model.current) || { name: '', version: CFG.version, urn: CFG.urn }; }
+function modelVer() { return curModel().version || CFG.version; }
+function renderModel() {
+  var m = data.model; if (!m) return;
+  $('#modelInfo').textContent = '模型版本 ' + m.current.version + (m.pending ? '　⏳新版 ' + m.pending.version + ' 轉檔中' : '');
+  $('#mCur').textContent = '目前使用：' + m.current.name + '（' + m.current.version + '）' + (m.pending ? '　轉檔中：' + m.pending.name : '');
+  $('#mHist').innerHTML = '<div class="meta" style="margin-top:10px">最近的模型紀錄</div>' + m.history.map(function (h) {
+    var cls = h.status === '完成' ? '' : h.status === '失敗' ? ' f' : ' w';
+    var isCur = h.urn === m.current.urn;
+    return '<div class="mrow"><span>' + esc(h.version) + ' <span class="meta">' + esc(h.name) + '</span></span><span><span class="badge' + cls + '">' + esc(isCur ? '使用中' : h.status) + '</span>' +
+      (h.status === '完成' && !isCur ? ' <button class="small useModel" data-urn="' + esc(h.urn) + '">改用</button>' : '') + '</span></div>';
+  }).join('');
+}
+function assignedOf(o) {
+  var a = String(o['指定回覆單位'] || '').split(/[,、，\s]+/);
+  return UNITS.filter(function (u) { return a.indexOf(u) >= 0; });
+}
+// 這一筆已回覆的單位名稱（含舊資料的最新一則）。比對用「包含」，所以「寶翔機電」也算寶翔
+function replyUnits(type, id, o) {
+  var l = data.replies.filter(function (r) { return r['對象類型'] === type && r['對象 ID'] === id; }).map(function (r) { return r['回覆單位']; });
+  if (!l.length && o['回覆'] && o['回覆單位']) l = [o['回覆單位']];
+  return l;
+}
+function repliedBy(u, units) { return units.some(function (x) { return x.indexOf(u) >= 0; }); }
+function allItems() {
+  return data.annotations.map(function (a) { return { o: a, type: '標註', id: a['標註 ID'] }; })
+    .concat(data.viewpoints.filter(function (v) { return !isStd(v); }).map(function (v) { return { o: v, type: '視點', id: v['視點 GUID'] }; }));
+}
+function isStd(v) { return /^0+$/.test(String(v['RFI 編號'] || '').trim()); }   // RFI 編號填 00＝標準視點（只用來快速跳空間）
+var STATE = { wait: '待回覆', replied: '已回覆待確認', closed: '已結案' };
+var sf = '', annQ = '', folded = { closed: true };
+function annState(a) {
+  if (a['結案時間']) return 'closed';
+  var asg = assignedOf(a), r = replyUnits('標註', a['標註 ID'], a);
+  if (!r.length) return 'wait';
+  return asg.some(function (u) { return !repliedBy(u, r); }) ? 'wait' : 'replied';
+}
+function matchSearch(a) {
+  if (!annQ) return true;
+  var reps = data.replies.filter(function (r) { return r['對象類型'] === '標註' && r['對象 ID'] === a['標註 ID']; }).map(function (r) { return r['回覆'] + r['回覆單位']; }).join(' ');
+  return [a['標註 ID'], a['RFI 編號'], a['標註文字'], a['標註單位'], a['指定回覆單位'], a['回覆'], reps].join(' ').toLowerCase().indexOf(annQ) >= 0;
+}
+function matchFilter(o) {
+  if (!filter) return true;
+  var a = assignedOf(o);
+  return filter === '__none' ? !a.length : a.indexOf(filter) >= 0;
+}
+function chipsHtml(type, id, o) {
+  var a = assignedOf(o), r = replyUnits(type, id, o);
+  if (!a.length) return '';
+  return '<div class="chips">' + a.map(function (u) {
+    var ok = repliedBy(u, r);
+    return '<span class="ac ' + (ok ? 'ok' : 'wait') + '">' + u + (ok ? ' ✓已回覆' : ' 待回覆') + '</span>';
+  }).join('') + '</div>';
+}
+function assignEditor(type, id, o) {
+  return '<div class="form asgbox" data-type="' + type + '" data-id="' + esc(id) + '"><label>指定回覆單位</label><div class="chks">' +
+    chks('asg', assignedOf(o)) + '</div><button class="small saveAssign" style="margin-top:6px">儲存指派</button></div>';
+}
+function renderFilters() {
+  var pend = {}, none = 0, tot = {};
+  UNITS.forEach(function (u) { pend[u] = 0; tot[u] = 0; });
+  allItems().forEach(function (it) {
+    if (it.o['結案時間']) return;   // 已結案的不算待回覆（標註、視點都一樣）
+    var a = assignedOf(it.o), r = replyUnits(it.type, it.id, it.o);
+    if (!a.length) none++;
+    a.forEach(function (u) { tot[u]++; if (!repliedBy(u, r)) pend[u]++; });
+  });
+  var btn = function (val, label, n, tip) {
+    return '<button class="fc' + (filter === val ? ' on' : '') + '" data-f="' + val + '"' + (tip ? ' title="' + tip + '"' : '') + '>' + label + (n ? '<span class="n">' + n + '</span>' : '') + '</button>';
+  };
+  $('#fBtns').innerHTML = btn('', '全部') + UNITS.map(function (u) { return btn(u, u, pend[u], '待回覆 ' + pend[u] + ' 件／共指派 ' + tot[u] + ' 件'); }).join('') + btn('__none', '未指定', none);
+  $('#fInfo').textContent = !filter ? '點單位只看指派給該單位的項目（橘色數字＝待回覆）' :
+    filter === '__none' ? '未指定回覆單位：' + none + ' 件' : filter + '：待回覆 ' + pend[filter] + '／共指派 ' + tot[filter] + ' 件';
+}
+
+var $ = function (s) { return document.querySelector(s); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+var viewer = null, ready = false, scale = FT, off = { x: 0, y: 0, z: 0 };
+var data = { annotations: [], viewpoints: [], replies: [] };
+var picked = null, marks = null, open = { ann: '', vp: '' }, pending = [];
+
+function status(t) { $('#status').textContent = t || ''; $('#status').style.display = t ? 'block' : 'none'; }
+
+async function api(body, retried) {
+  body.code = store('code2135'); body.adminCode = store('admin2135');
+  var r = await fetch(CFG.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+  var j = await r.json();
+  if (!j.success && (j.error === 'NEED_CODE' || j.error === 'NEED_ADMIN') && !retried) {
+    var c = prompt(j.error === 'NEED_CODE' ? '請輸入通行碼' : '請輸入管理碼');
+    if (c) { store(j.error === 'NEED_CODE' ? 'code2135' : 'admin2135', c.trim()); return api(body, true); }
+  }
+  if (!j.success) throw new Error(j.error);
+  return j;
+}
+
+/* ----- 資料 ----- */
+async function load() {
+  try {
+    var j = await api({ action: 'readAll' });
+    data = j; renderAnn(); renderVp(); renderFilters(); renderModel(); drawPins();
+  } catch (e) {
+    var old = /Unknown action/.test(e.message);
+    $('#annList').innerHTML = $('#vpList').innerHTML = '<p class="rep">' + (old ? 'Apps Script 還是舊版，請部署 apps_script_v5.js。' : '讀取失敗：' + esc(e.message)) + '</p>';
+  }
+}
+
+function repliesHtml(type, id, legacyUnit, legacyText) {
+  var list = data.replies.filter(function (r) { return r['對象類型'] === type && r['對象 ID'] === id; });
+  var h = list.map(function (r) { return '<div class="rep"><b>' + esc(r['回覆單位']) + '</b>：' + esc(r['回覆']) + '<div class="meta">' + esc(r['回覆時間']) + '</div></div>'; }).join('');
+  if (!list.length && legacyText) h = '<div class="rep"><b>' + esc(legacyUnit) + '</b>：' + esc(legacyText) + '</div>';
+  return h;
+}
+function replyForm(type, id, rfi) {
+  return '<div class="form" data-type="' + type + '" data-id="' + esc(id) + '" data-rfi="' + esc(rfi) + '">' +
+    '<label>回覆單位</label><select class="ruSel"><option value="">請選擇單位</option>' + UNITS.map(function (u) {
+      return '<option' + (store('unit2135') === u ? ' selected' : '') + '>' + u + '</option>';
+    }).join('') + '<option value="__other">其他</option></select>' +
+    '<input class="ru" placeholder="請填單位名稱" style="display:none;margin-top:4px">' +
+    '<label>回覆內容</label><textarea class="rt"></textarea><button class="main send">送出回覆</button></div>';
+}
+
+function annCard(a) {
+  var id = a['標註 ID'], on = open.ann === id, st = annState(a);
+  var head = '<span class="dot ' + st + '"></span>';
+  if (!on) {
+    return '<div class="card cp st-' + st + '" data-ann="' + esc(id) + '"><span class="t">' + head + (a['RFI 編號'] ? '<b>' + esc(a['RFI 編號']) + '</b>　' : '') + esc(a['標註文字']) + '</span>' +
+      '<div class="meta">' + esc(id) + '　' + esc(a['標註單位']) + '</div>' + chipsHtml('標註', id, a) + '</div>';
+  }
+  var closed = st === 'closed';
+  return '<div class="card cp on st-' + st + '" data-ann="' + esc(id) + '">' +
+    '<div class="meta">' + esc(id) + '　' + esc(a['建立時間']) + '　' + STATE[st] + '</div>' +
+    '<span class="t">' + head + (a['RFI 編號'] ? '<b>' + esc(a['RFI 編號']) + '</b>　' : '') + esc(a['標註單位']) + '</span><div>' + esc(a['標註文字']) + '</div>' + chipsHtml('標註', id, a) +
+    repliesHtml('標註', id, a['回覆單位'], a['回覆']) +
+    (closed ? '<div class="meta" style="margin-top:6px">已結案：' + esc(a['結案時間']) + (a['結案者'] ? '（' + esc(a['結案者']) + '）' : '') + '</div>' : '') +
+    '<button class="small closeBtn" data-closed="' + (closed ? '0' : '1') + '" style="margin-top:8px">' + (closed ? '重新開啟' : '✔ 結案（問題已處理完畢）') + '</button>' +
+    assignEditor('標註', id, a) + replyForm('標註', id, a['RFI 編號']) +
+    '<div class="delwrap"><button class="del">刪除這筆標註</button></div></div>';
+}
+function renderAnn() {
+  var base = data.annotations.filter(function (a) { return matchFilter(a) && matchSearch(a); });
+  var g = { wait: [], replied: [], closed: [] };
+  base.slice().reverse().forEach(function (a) { g[annState(a)].push(a); });
+  var chip = function (v, label, n) { return '<button class="sc' + (sf === v ? ' on' : '') + '" data-s="' + v + '">' + label + '<b>' + n + '</b></button>'; };
+  var h = '<div id="annSum">' + chip('', '全部', base.length) + chip('wait', '待回覆', g.wait.length) + chip('replied', '已回覆待確認', g.replied.length) + chip('closed', '已結案', g.closed.length) + '</div>';
+  if (!base.length) h += '<p class="meta" style="margin-top:8px">沒有符合的標註</p>';
+  ['wait', 'replied', 'closed'].forEach(function (k) {
+    if (sf && sf !== k) return;
+    if (!g[k].length) return;
+    var fold = sf ? false : !!folded[k];
+    h += '<div class="gh" data-g="' + k + '"><span class="car">' + (fold ? '▶' : '▼') + '</span>' + STATE[k] + '（' + g[k].length + '）</div>' + (fold ? '' : g[k].map(annCard).join(''));
+  });
+  $('#annList').innerHTML = h;
+}
+
+var vsf = '', vfold = {};   // 視點的狀態篩選、各 RFI 群組的收合狀態（沒設定過＝依有沒有待回覆決定）
+function vpLink(v) { return /^https?:/.test(v._link || '') ? '<a class="vl" href="' + esc(v._link) + '" target="_blank" rel="noopener">' + esc(v['正式釋疑'] || '正式釋疑') + '</a>' : ''; }
+function vpCard(v, hideGroup, hideVer) {
+  var id = v['視點 GUID'], on = open.vp === id, st = vpState(v), closed = st === 'closed';
+  var dot = '<span class="dot ' + st + '"></span>', tag = (v['關聯狀態'] !== '已關聯' && v['RFI 編號']) ? '<span class="tag">待確認</span>' : '';
+  if (!on) {
+    var extra = (hideGroup ? '' : esc(v['視點群組'])) + (hideVer ? '' : '　模型 ' + esc(v['模型版本']));
+    return '<div class="card cp st-' + st + '" data-vp="' + esc(id) + '"><span class="t">' + dot + '<b>' + esc(v['視點名稱']) + '</b>' + vpLink(v) + '</span>' +
+      (extra.trim() ? '<div class="meta">' + extra + '</div>' : '') + tag + chipsHtml('視點', id, v) + '</div>';
+  }
+  return '<div class="card cp on st-' + st + '" data-vp="' + esc(id) + '">' + tag +
+    '<span class="t">' + dot + '<b>' + esc(v['視點名稱']) + '</b>' + vpLink(v) + '</span>' +
+    '<div class="meta">' + esc(v['視點群組']) + '　模型 ' + esc(v['模型版本']) + '　' + RS[st] + '</div>' +
+    (v['畫面標註文字'] ? '<div>' + esc(v['畫面標註文字']) + '</div>' : '') + chipsHtml('視點', id, v) +
+    repliesHtml('視點', id, v['回覆單位'], v['回覆']) +
+    (closed ? '<div class="meta" style="margin-top:6px">已結案：' + esc(v['結案時間']) + (v['結案者'] ? '（' + esc(v['結案者']) + '）' : '') + '</div>' : '') +
+    '<button class="small closeBtn" data-type="視點" data-closed="' + (closed ? '0' : '1') + '" style="margin-top:8px">' + (closed ? '重新開啟' : '✔ 結案（問題已處理完畢）') + '</button>' +
+    assignEditor('視點', id, v) + replyForm('視點', id, v['RFI 編號']) + '</div>';
+}
+function renderVp() {
+  var q = $('#vpFind').value.trim().toLowerCase(), groups = {}, closedList = [], stdList = [], cnt = { wait: 0, replied: 0, none: 0, closed: 0 };
+  data.viewpoints.forEach(function (v) {
+    var key = v['RFI 編號'] || '待確認（尚未對到 RFI）';
+    if (q && (key + v['視點名稱'] + v['視點群組']).toLowerCase().indexOf(q) < 0) return;
+    if (isStd(v)) { stdList.push(v); return; }   // 標準視點不受單位／狀態篩選影響
+    if (!matchFilter(v)) return;
+    var st = vpState(v); cnt[st]++;
+    if (vsf && vsf !== st) return;
+    if (st === 'closed') { closedList.push({ v: v, key: key }); return; }
+    (groups[key] = groups[key] || []).push(v);
+  });
+  var total = cnt.wait + cnt.replied + cnt.none + cnt.closed;
+  var chip = function (k, label, n) { return '<button class="sc vsc' + (vsf === k ? ' on' : '') + '" data-vs="' + k + '">' + label + '<b>' + n + '</b></button>'; };
+  var h = '<div id="vpSum" style="display:flex;flex-wrap:wrap;gap:5px;margin-top:12px">' + chip('', '全部', total) + chip('wait', '待回覆', cnt.wait) + chip('replied', '已回覆', cnt.replied) + chip('none', '未指派', cnt.none) + chip('closed', '已結案', cnt.closed) + '</div>';
+  if (stdList.length && !vsf) {
+    var sf0 = q ? false : ('__std' in vfold ? vfold.__std : false);
+    h += '<div class="gh" data-vg="__std"><span class="car">' + (sf0 ? '▶' : '▼') + '</span>標準視點・快速跳轉（' + stdList.length + '）</div>';
+    if (!sf0) {
+      var lastG = null;
+      stdList.forEach(function (v) {
+        if (v['視點群組'] !== lastG) { lastG = v['視點群組']; h += '<div class="meta" style="margin:6px 0 0 14px">' + esc(lastG) + '</div>'; }
+        h += '<div class="card cp st-std' + (open.vp === v['視點 GUID'] ? ' on' : '') + '" data-vp="' + esc(v['視點 GUID']) + '"><span class="t"><b>' + esc(v['視點名稱']) + '</b></span></div>';
+      });
+    }
+  }
+  var keys = Object.keys(groups).sort();
+  keys.forEach(function (k) {
+    var list = groups[k], pend = list.filter(function (v) { return vpState(v) === 'wait'; }).length;
+    var fold = (q || vsf) ? false : (k in vfold ? vfold[k] : pend === 0);
+    var gs = {}, vs = {}; list.forEach(function (v) { gs[v['視點群組']] = 1; vs[v['模型版本']] = 1; });
+    var oneG = Object.keys(gs).length === 1, oneV = Object.keys(vs).length === 1;
+    h += '<div class="gh" data-vg="' + esc(k) + '"><span class="car">' + (fold ? '▶' : '▼') + '</span>' + esc(k) + '（' + list.length + '）' + (pend ? '<span class="pc">待回覆 ' + pend + '</span>' : '') + '</div>';
+    if (!fold) {
+      var m = (oneG ? esc(Object.keys(gs)[0]) : '') + (oneV ? '　模型 ' + esc(Object.keys(vs)[0]) : '');
+      if (m.trim()) h += '<div class="meta" style="margin:2px 0 0 14px">' + m + '</div>';
+      h += list.map(function (v) { return vpCard(v, oneG, oneV); }).join('');
+    }
+  });
+  if (closedList.length) {
+    var cf = (q || vsf) ? false : ('__closed' in vfold ? vfold.__closed : true);
+    h += '<div class="gh" data-vg="__closed"><span class="car">' + (cf ? '▶' : '▼') + '</span>已結案（' + closedList.length + '）</div>';
+    if (!cf) h += closedList.map(function (z) { return vpCard(z.v, false, false); }).join('');
+  }
+  if (!keys.length && !closedList.length && !stdList.length) h += '<p class="meta" style="margin-top:8px">沒有符合的視點</p>';
+  $('#vpList').innerHTML = h;
+}
+
+/* ----- Viewer 操作 ----- */
+function vec(a) { return new THREE.Vector3(a[0], a[1], a[2]); }
+function setPlanes(list) { viewer.setCutPlanes(list.map(function (p) { return new THREE.Vector4(p[0], p[1], p[2], p[3]); })); }
+
+function goView(v) {
+  if (!ready) return status('模型還沒載入完成');
+  var s;
+  try { s = viewFromXml(v['視點 XML 片段'], v['XML 長度單位'], scale, off); }
+  catch (e) { return status('這個視點的 XML 無法解析：' + e.message); }
+  status('');
+  viewer.restoreState({ viewport: {
+    eye: s.eye, target: s.target, up: s.up, worldUpVector: [0, 0, 1], pivotPoint: s.target,
+    distanceToOrbit: s.dist, aspectRatio: viewer.container.clientWidth / viewer.container.clientHeight,
+    projection: s.ortho ? 'orthographic' : 'perspective', isOrthographic: s.ortho,
+    fieldOfView: s.fov, orthographicHeight: s.orthoHeight
+  } }, { viewport: true }, true);
+  setPlanes(s.planes);
+  marks = null; drawMarks();
+  // 等鏡頭定位完才疊紅線，之後一轉動就收掉
+  setTimeout(function () { marks = { list: s.marks, h: s.planeHeight, cam: camKey() }; drawMarks(); }, 400);
+}
+function camKey() {
+  var n = viewer.navigation;
+  return n.getPosition().toArray().concat(n.getTarget().toArray()).map(function (x) { return x.toFixed(1); }).join();
+}
+function drawMarks() {
+  var svg = $('#redline');
+  if (!marks) { svg.innerHTML = ''; return; }
+  var W = svg.clientWidth, H = svg.clientHeight, k = H / marks.h;
+  var P = function (p) { return [W / 2 + p[0] * k, H / 2 - p[1] * k]; };
+  svg.innerHTML = marks.list.map(function (m) {
+    var a = m.pts[0] && P(m.pts[0]), b = m.pts[1] && P(m.pts[1]);
+    var st = ' fill="none" stroke="' + m.color + '" stroke-width="3"';
+    if (m.type === 'rltext' && a) return '<text x="' + a[0] + '" y="' + a[1] + '" fill="' + m.color + '" font-size="18" font-weight="700">' + esc(m.text) + '</text>';
+    if (m.type === 'rlellipse' && b) return '<ellipse cx="' + (a[0] + b[0]) / 2 + '" cy="' + (a[1] + b[1]) / 2 + '" rx="' + Math.abs(a[0] - b[0]) / 2 + '" ry="' + Math.abs(a[1] - b[1]) / 2 + '"' + st + '/>';
+    return m.pts.length > 1 ? '<polyline points="' + m.pts.map(P).join(' ') + '"' + st + '/>' : '';
+  }).join('');
+}
+
+function drawPins() {
+  var box = $('#pins'); box.innerHTML = '';
+  if (!ready) return;
+  var add = function (local, label, cls, id) {
+    var c = viewer.worldToClient(new THREE.Vector3(local.x, local.y, local.z));
+    if (c.z > 1) return;
+    var d = document.createElement('div');
+    d.className = 'pin' + cls; d.textContent = label; d.style.left = c.x + 'px'; d.style.top = c.y + 'px';
+    if (id) d.onclick = function () { tab('ann'); selectAnn(id, false); };
+    box.appendChild(d);
+  };
+  data.annotations.filter(function (a) { return matchFilter(a) && matchSearch(a) && (annState(a) !== 'closed' || sf === 'closed'); }).forEach(function (a) {
+    var p = annToLocal(a, scale, off);
+    if (p) add(p, a['RFI 編號'] || a['標註 ID'], '', a['標註 ID']);
+  });
+  if (picked) add(picked, '新標註', ' new');
+}
+
+function selectAnn(id, move) {
+  open.ann = id;
+  var a0 = data.annotations.find(function (x) { return x['標註 ID'] === id; });
+  if (a0 && annState(a0) === 'closed') { folded.closed = false; if (sf && sf !== 'closed') sf = ''; }
+  renderAnn();
+  var a = data.annotations.find(function (x) { return x['標註 ID'] === id; });
+  var p = a && ready && annToLocal(a, scale, off);
+  if (p && move) {
+    setPlanes([]); marks = null; drawMarks();
+    var t = new THREE.Vector3(p.x, p.y, p.z), d = 8 / scale;
+    viewer.navigation.setView(t.clone().add(new THREE.Vector3(d, -d, d * 0.8)), t);
+    viewer.navigation.setCameraUpVector(new THREE.Vector3(0, 0, 1));
+  }
+}
+
+async function startViewer() {
+  if (typeof Autodesk === 'undefined') return status('Autodesk Viewer 程式載入失敗，請檢查網路');
+  var first;
+  try { first = await api({ action: 'token' }); } catch (e) { return status('取不到模型權限：' + e.message); }
+  Autodesk.Viewing.Initializer({ env: 'AutodeskProduction2', api: 'streamingV2', getAccessToken: function (done) {
+    if (first) { done(first.access_token, first.expires_in); first = null; return; }
+    api({ action: 'token' }).then(function (t) { done(t.access_token, t.expires_in); });
+  } }, function () {
+    viewer = new Autodesk.Viewing.GuiViewer3D($('#viewer'));
+    viewer.start();
+    Autodesk.Viewing.Document.load('urn:' + curModel().urn, function (doc) {
+      viewer.loadDocumentNode(doc, doc.getRoot().getDefaultGeometry()).then(function (model) {
+        scale = model.getUnitScale();
+        off = model.getData().globalOffset || off;
+        ready = true; status(''); drawPins();
+        console.log('模型單位', model.getUnitString(), '每單位公尺', scale, 'globalOffset', off);
+      });
+    }, function (code, msg) { status('模型載入失敗（' + code + '）' + (msg || '')); });
+
+    var down = null, el = $('#viewer');
+    el.addEventListener('pointerdown', function (e) { down = [e.clientX, e.clientY]; }, true);
+    el.addEventListener('pointerup', function (e) {
+      if (!ready || !down || e.button !== 0 || e.target.tagName !== 'CANVAS' || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+      var r = e.target.getBoundingClientRect();
+      var hit = viewer.clientToWorld(e.clientX - r.left, e.clientY - r.top);
+      if (!hit || !hit.point) return;
+      picked = { x: hit.point.x, y: hit.point.y, z: hit.point.z };
+      var w = toWorldM(picked, scale, off);
+      $('#coord').textContent = '座標（m）X ' + w.x.toFixed(3) + '　Y ' + w.y.toFixed(3) + '　Z ' + w.z.toFixed(3);
+      drawPins();
+    }, true);
+    viewer.addEventListener(Autodesk.Viewing.CAMERA_CHANGE_EVENT, function () {
+      if (marks && marks.cam !== camKey()) { marks = null; drawMarks(); }
+      drawPins();
+    });
+  });
+}
+
+/* ----- 介面事件 ----- */
+function tab(t) {
+  document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); });
+  document.querySelectorAll('section').forEach(function (s) { s.classList.toggle('on', s.id === t); });
+  $('#filters').style.display = t === 'up' ? 'none' : 'block';
+}
+document.querySelector('nav').onclick = function (e) { if (e.target.dataset.t) tab(e.target.dataset.t); };
+$('#reload').onclick = load;
+$('#vpFind').oninput = renderVp;
+$('#annFind').oninput = function () { annQ = this.value.trim().toLowerCase(); renderAnn(); drawPins(); };
+$('#reset').onclick = function () { if (!ready) return; setPlanes([]); marks = null; drawMarks(); viewer.navigation.toPerspective(); viewer.autocam.goHome(); };
+$('#gear').onclick = function () {
+  var c = prompt('通行碼（沒有就留空）', store('code2135')); if (c === null) return; store('code2135', c.trim());
+  var a = prompt('管理碼（只有上傳模型、上傳視點 XML 需要；沒有就留空）', store('admin2135')); if (a !== null) store('admin2135', a.trim());
+  location.reload();
+};
+
+async function busy(btn, fn) {
+  btn.disabled = true;
+  try { await fn(); } catch (e) { alert('失敗：' + e.message); }
+  btn.disabled = false;
+}
+
+$('#aAdd').onclick = function () {
+  var text = $('#aText').value.trim(), unit = $('#aUnit').value.trim();
+  if (!picked) return alert('請先在模型上點一個位置');
+  if (!text || !unit) return alert('標註文字和標註單位必填');
+  busy(this, async function () {
+    var w = toWorldM(picked, scale, off);
+    var asg = Array.from(document.querySelectorAll('#aAssign .asgA:checked')).map(function (x) { return x.value; });
+    await api({ action: 'write', assign: asg, rfi: findRfis($('#aRfi').value)[0] || $('#aRfi').value.trim(), text: text, unit: unit,
+                x: w.x.toFixed(3), y: w.y.toFixed(3), z: w.z.toFixed(3), version: modelVer() });
+    store('unit2135', unit); picked = null; $('#aText').value = ''; $('#aRfi').value = ''; $('#aAssign').innerHTML = chks('asgA', []); $('#coord').textContent = '點一下模型取得座標';
+    await load();
+  });
+};
+
+document.querySelector('aside').addEventListener('change', function (e) {
+  if (e.target.classList.contains('ruSel')) e.target.parentElement.querySelector('.ru').style.display = e.target.value === '__other' ? 'block' : 'none';
+});
+$('#fBtns').onclick = function (e) {
+  var b = e.target.closest('.fc'); if (!b) return;
+  filter = filter === b.dataset.f ? '' : b.dataset.f;
+  renderAnn(); renderVp(); renderFilters(); drawPins();
+};
+
+document.querySelector('aside').addEventListener('click', function (e) {
+  if (e.target.classList.contains('useModel')) {
+    if (!confirm('改用這一版模型？大家下次開啟或重新整理頁面就會看到。')) return;
+    return busy(e.target, async function () { await api({ action: 'useModel', urn: e.target.dataset.urn }); await load(); alert('已切換，請按「重新整理」或重開頁面載入。'); });
+  }
+  var sc = e.target.closest('.sc:not(.vsc)');
+  if (sc) { sf = sf === sc.dataset.s ? '' : sc.dataset.s; renderAnn(); return drawPins(); }
+  var vsc = e.target.closest('.vsc');
+  if (vsc) { vsf = vsf === vsc.dataset.vs ? '' : vsc.dataset.vs; return renderVp(); }
+  var gh = e.target.closest('.gh');
+  if (gh && gh.dataset.vg !== undefined) {
+    var key = gh.dataset.vg, cur;
+    if (key in vfold) cur = vfold[key];
+    else if (key === '__closed') cur = true;
+    else if (key === '__std') cur = false;
+    else cur = !data.viewpoints.some(function (v) { return (v['RFI 編號'] || '待確認（尚未對到 RFI）') === key && vpState(v) === 'wait'; });
+    vfold[key] = !cur; return renderVp();
+  }
+  if (gh) { folded[gh.dataset.g] = !folded[gh.dataset.g]; return renderAnn(); }
+  var form = e.target.closest('.form');
+  if (e.target.classList.contains('closeBtn')) {
+    var cl = e.target.dataset.closed === '1', isVp = e.target.dataset.type === '視點';
+    return busy(e.target, async function () {
+      await api({ action: 'close', targetType: isVp ? '視點' : '標註', id: isVp ? open.vp : open.ann, closed: cl, by: store('unit2135') });
+      if (cl) { if (isVp) open.vp = ''; else open.ann = ''; }
+      await load();
+    });
+  }
+  if (e.target.classList.contains('saveAssign')) {
+    var box = e.target.closest('.asgbox'), list = Array.from(box.querySelectorAll('.asg:checked')).map(function (x) { return x.value; });
+    return busy(e.target, async function () {
+      await api({ action: 'assign', targetType: box.dataset.type, targetId: box.dataset.id, assign: list }); await load();
+    });
+  }
+  if (e.target.classList.contains('send')) {
+    var sel = form.querySelector('.ruSel').value, ru = sel === '__other' ? form.querySelector('.ru').value.trim() : sel, rt = form.querySelector('.rt').value.trim();
+    if (!ru || !rt) return alert('回覆單位和回覆內容必填');
+    return busy(e.target, async function () {
+      await api({ action: 'reply', targetType: form.dataset.type, targetId: form.dataset.id, rfi: form.dataset.rfi, replyUnit: ru, reply: rt });
+      store('unit2135', ru); await load();
+    });
+  }
+  if (e.target.classList.contains('del')) {
+    if (!confirm('刪除標註 ' + open.ann + '？\n（只是標記刪除，資料仍保留在試算表，需要時可以請管理者還原）')) return;
+    return busy(e.target, async function () { await api({ action: 'delete', id: open.ann, by: store('unit2135') }); open.ann = ''; await load(); });
+  }
+  if (form || e.target.tagName === 'A') return;
+  var card = e.target.closest('.card');
+  if (!card) return;
+  if (card.dataset.ann !== undefined) selectAnn(card.dataset.ann, true);
+  if (card.dataset.vp !== undefined) {
+    open.vp = card.dataset.vp; renderVp();
+    var v = data.viewpoints.find(function (x) { return x['視點 GUID'] === open.vp; });
+    if (v) goView(v);
+  }
+});
+
+/* ----- 報告：逐筆飛到位置截圖，彙整成可列印的頁面 ----- */
+var RS = { wait: '待回覆', replied: '已回覆待確認', none: '未指派・未回覆', closed: '已結案' }, ROLD = ['wait', 'replied', 'none', 'closed'];
+var RCOL = { wait: '#e65100', replied: '#2e7d32', none: '#546e7a', closed: '#9e9e9e' };
+var repState = { run: false, cancel: false, html: '', name: '', url: '' };
+function vpState(v) {
+  if (v['結案時間']) return 'closed';
+  var a = assignedOf(v), r = replyUnits('視點', v['視點 GUID'], v);
+  if (a.some(function (u) { return !repliedBy(u, r); })) return 'wait';
+  return r.length ? 'replied' : 'none';
+}
+function repItems(opt) {
+  var items = [];
+  data.annotations.slice().reverse().forEach(function (a) {
+    var st = annState(a); if (st === 'closed' && !opt.closed) return;
+    items.push({ type: '標註', id: a['標註 ID'], o: a, st: st });
+  });
+  if (opt.vps) data.viewpoints.forEach(function (v) { if (isStd(v)) return; var st = vpState(v); if (st === 'closed' && !opt.closed) return; items.push({ type: '視點', id: v['視點 GUID'], o: v, st: st }); });
+  return items;
+}
+function repChapters(items, unit) {
+  var order = function (x, y) { return ROLD.indexOf(x.st) - ROLD.indexOf(y.st) || (x.type === y.type ? 0 : x.type === '標註' ? -1 : 1); };
+  var units = unit ? [unit] : UNITS.concat(['__none']), ch = [];
+  units.forEach(function (u) {
+    var list = items.filter(function (it) { var a = assignedOf(it.o); return u === '__none' ? !a.length : a.indexOf(u) >= 0; });
+    // 穩定排序：同狀態、同類型保持原順序
+    list = list.map(function (x, i) { return { x: x, i: i }; }).sort(function (p, q) { return order(p.x, q.x) || p.i - q.i; }).map(function (z) { return z.x; });
+    if (list.length) ch.push({ unit: u, items: list });
+  });
+  return ch;
+}
+function repRefresh() {
+  var opt = { vps: $('#rVp').checked, closed: $('#rClosed').checked }, unit = $('#rUnit').value;
+  var ch = repChapters(repItems(opt), unit === '__all' ? '' : unit);
+  var seen = {}; ch.forEach(function (c) { c.items.forEach(function (it) { seen[it.type + it.id] = 1; }); });
+  var n = Object.keys(seen).length;
+  $('#rCount').textContent = '將收錄 ' + n + ' 項（每項約 3 秒，預估 ' + Math.max(1, Math.round(n * 3 / 60)) + ' 分鐘）。產生期間請停在這個頁面。';
+  return { ch: ch, n: n, opt: opt, unit: unit };
+}
+var sleep2 = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+async function settle(ms) {
+  await sleep2(ms);
+  for (var i = 0; i < 3; i++) { if (typeof viewer.isLoadDone !== 'function' || viewer.isLoadDone()) break; await sleep2(300); }
+}
+function grab(w, h) {
+  return new Promise(function (res) {
+    var done = false, fin = function (v) { if (!done) { done = true; res(v); } };
+    setTimeout(function () { fin(null); }, 8000);
+    try {
+      viewer.getScreenShot(w, h, function (url) {
+        var im = new Image();
+        im.onload = function () { var c = document.createElement('canvas'); c.width = w; c.height = h; var g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h); fin({ c: c, g: g }); };
+        im.onerror = function () { fin(null); };
+        im.src = url;
+      });
+    } catch (e) { fin(null); }
+  });
+}
+function overlaySvg(g, k) {
+  var svg = $('#redline');
+  if (!svg.innerHTML) return Promise.resolve();
+  var W = svg.clientWidth, H = svg.clientHeight;
+  var src = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '">' + svg.innerHTML + '</svg>';
+  return new Promise(function (res) {
+    var im = new Image(); im.onload = function () { g.drawImage(im, 0, 0, W * k, H * k); res(); }; im.onerror = res;
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
+  });
+}
+function drawPin(g, x, y, label, k) {
+  g.save(); g.lineWidth = 3 * k; g.strokeStyle = '#fff'; g.fillStyle = '#d32f2f';
+  g.beginPath(); g.arc(x, y, 9 * k, 0, 6.2832); g.fill(); g.stroke();
+  g.font = 'bold ' + Math.round(13 * k) + 'px sans-serif'; var tw = g.measureText(label).width, bx = x - tw / 2 - 6 * k, by = y - 34 * k;
+  g.fillStyle = '#1a237e'; g.fillRect(bx, by, tw + 12 * k, 20 * k); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(label, bx + 6 * k, by + 10 * k);
+  g.restore();
+}
+// 回傳 { img: dataURL|null, note: 文字 }
+async function shotOf(it) {
+  var W = viewer.container.clientWidth, H = viewer.container.clientHeight, w = 960, h = Math.round(w * H / W), k = w / W;
+  if (it.type === '標註') {
+    var p = annToLocal(it.o, scale, off);
+    if (!p) return { img: null, note: '座標無法使用，無截圖' };
+    setPlanes([]); marks = null; drawMarks();
+    var t = new THREE.Vector3(p.x, p.y, p.z), d = 8 / scale;
+    viewer.navigation.setView(t.clone().add(new THREE.Vector3(d, -d, d * 0.8)), t);
+    viewer.navigation.setCameraUpVector(new THREE.Vector3(0, 0, 1));
+    await settle(1200);
+    var r = await grab(w, h); if (!r) return { img: null, note: '截圖失敗' };
+    var c = viewer.worldToClient(t); if (c.z <= 1) drawPin(r.g, c.x * k, c.y * k, it.id, k);
+    return { img: r.c.toDataURL('image/jpeg', 0.82), note: '' };
+  }
+  try { viewFromXml(it.o['視點 XML 片段'], it.o['XML 長度單位'], scale, off); } catch (e) { return { img: null, note: '視點 XML 無法解析，無截圖' }; }
+  goView(it.o);
+  await settle(1600);
+  var r2 = await grab(w, h); if (!r2) return { img: null, note: '截圖失敗' };
+  await overlaySvg(r2.g, k);
+  return { img: r2.c.toDataURL('image/jpeg', 0.82), note: '' };
+}
+function repRepliesOf(it) {
+  var list = data.replies.filter(function (r) { return r['對象類型'] === it.type && r['對象 ID'] === it.id; });
+  if (!list.length && it.o['回覆'] && it.o['回覆單位']) list = [{ '回覆單位': it.o['回覆單位'], '回覆': it.o['回覆'], '回覆時間': '' }];
+  return list;
+}
+function buildReport(info, shots) {
+  var e = esc, now = new Date(), stamp = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2) + ' ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+  var uname = function (u) { return u === '__none' ? '未指定單位' : u; };
+  var scope = info.unit === '__all' ? '全部單位' : uname(info.unit);
+  var opts = '含視點：' + (info.opt.vps ? '是' : '否') + '　含已結案：' + (info.opt.closed ? '是' : '否');
+  var sum = '<table class="sum"><tr><th>單位</th>' + ROLD.map(function (k) { return '<th>' + RS[k] + '</th>'; }).join('') + '<th>合計</th></tr>' + info.ch.map(function (c) {
+    var cnt = {}; ROLD.forEach(function (k) { cnt[k] = 0; }); c.items.forEach(function (it) { cnt[it.st]++; });
+    return '<tr><td>' + e(uname(c.unit)) + '</td>' + ROLD.map(function (k) { return '<td>' + cnt[k] + '</td>'; }).join('') + '<td><b>' + c.items.length + '</b></td></tr>';
+  }).join('') + '</table>';
+  var body = info.ch.map(function (c, ci) {
+    return '<section class="ch"><h2>' + (ci + 1) + '. ' + e(uname(c.unit)) + '（' + c.items.length + '）</h2>' + c.items.map(function (it) {
+      var o = it.o, sh = shots[it.type + it.id] || {}, reps = repRepliesOf(it), asg = assignedOf(o), ru = replyUnits(it.type, it.id, o);
+      var title = it.type === '標註' ? o['標註文字'] : o['視點名稱'];
+      var rows = [];
+      rows.push(['編號', it.type === '標註' ? it.id : '視點']);
+      if (o['RFI 編號']) rows.push(['RFI', o['RFI 編號']]);
+      if (it.type === '標註') { rows.push(['標註單位', o['標註單位']]); rows.push(['建立時間', o['建立時間']]); rows.push(['標註時模型版本', o['建立時的模型版本']]); }
+      else { rows.push(['視點群組', o['視點群組']]); if (o['畫面標註文字']) rows.push(['畫面標註', o['畫面標註文字']]); rows.push(['模型版本', o['模型版本']]); if (/^https?:/.test(o._link || '')) rows.push(['正式釋疑', o._link]); }
+      rows.push(['指定回覆單位', asg.length ? asg.map(function (u) { return u + (repliedBy(u, ru) ? '（已回覆）' : '（待回覆）'); }).join('、') : '未指定']);
+      if (it.st === 'closed') rows.push(['結案', (o['結案時間'] || '') + (o['結案者'] ? '（' + o['結案者'] + '）' : '')]);
+      return '<div class="it st-' + it.st + '"><div class="ih"><span class="chip" style="background:' + RCOL[it.st] + '">' + RS[it.st] + '</span> <span class="ty">' + it.type + '</span> <b>' + e(title) + '</b></div>' +
+        (sh.img ? '<img src="' + sh.img + '">' : '<div class="noimg">' + e(sh.note || '無截圖') + '</div>') +
+        '<table class="kv">' + rows.map(function (r) { return '<tr><th>' + e(r[0]) + '</th><td>' + e(r[1]) + '</td></tr>'; }).join('') + '</table>' +
+        '<div class="rh">回覆紀錄</div>' + (reps.length ? reps.map(function (r) { return '<div class="rp"><b>' + e(r['回覆單位']) + '</b>：' + e(r['回覆']) + '<span>' + e(r['回覆時間']) + '</span></div>'; }).join('') : '<div class="rp none">尚無回覆</div>') + '</div>';
+    }).join('') + '</section>';
+  }).join('');
+  var css = 'body{font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;color:#222;margin:0;padding:24px;max-width:900px;margin:0 auto}h1{color:#1a237e;margin:0 0 4px}h2{color:#1a237e;border-bottom:2px solid #1a237e;padding-bottom:4px;margin-top:28px}.m{color:#666;font-size:13px}.bar{margin:14px 0}button{padding:8px 14px;font:inherit;cursor:pointer}table{border-collapse:collapse}.sum{margin-top:12px;font-size:13px}.sum th,.sum td{border:1px solid #ccc;padding:4px 10px;text-align:center}.sum th{background:#eef}.it{border:1px solid #ccc;border-radius:6px;padding:10px;margin-top:14px;break-inside:avoid;page-break-inside:avoid}.ih{font-size:15px;margin-bottom:6px}.chip{color:#fff;border-radius:9px;padding:1px 9px;font-size:12px}.ty{font-size:12px;color:#666;border:1px solid #bbb;border-radius:4px;padding:0 5px}.it img{display:block;margin:0 auto;max-width:100%;max-height:78mm;border:1px solid #ddd;border-radius:4px}.noimg{background:#f3f3f3;color:#888;text-align:center;padding:30px;border-radius:4px}.kv{width:100%;font-size:12px;margin-top:8px}.kv th{width:110px;text-align:left;color:#666;font-weight:400;vertical-align:top;padding:2px 6px 2px 0}.kv td{padding:2px 0;word-break:break-all}.rh{margin-top:8px;font-weight:700;font-size:12px;color:#1a237e}.rp{background:#f4f4f4;border-radius:4px;padding:5px 8px;margin-top:4px;font-size:13px;white-space:pre-wrap}.rp span{display:block;color:#888;font-size:11px}.rp.none{color:#999}.st-closed{opacity:.8}@media print{.bar{display:none}body{padding:0}.ch{break-before:page}.ch:first-of-type{break-before:auto}@page{size:A4;margin:12mm}}';
+  return '<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>2135 模型標註報告 ' + stamp.slice(0, 10) + '</title><style>' + css + '</style></head><body>' +
+    '<div class="bar"><button onclick="window.print()">列印／存成 PDF</button></div>' +
+    '<div style="display:flex;justify-content:flex-end;gap:12px;margin-bottom:6px"><img style="height:44px" src="https://model-window-3tytipl.sofia0328.chatgpt.site/assets/baf-logo.jpg" alt="九典聯合建築師事務所" onerror="this.style.display=\'none\'"><img style="height:44px" src="https://model-window-3tytipl.sofia0328.chatgpt.site/assets/cpc-logo.png" alt="台灣中油" onerror="this.style.display=\'none\'"><img style="height:44px" src="https://model-window-3tytipl.sofia0328.chatgpt.site/assets/gtri-logo.jpg" alt="台灣中油綠能科技研究所" onerror="this.style.display=\'none\'"></div>' +
+    '<h1>2135 中油綠能研發大樓　模型標註報告</h1><div class="m">產生時間：' + stamp + '　目前模型版本：' + e(modelVer()) + '</div><div class="m">範圍：' + e(scope) + '　' + opts + '</div>' +
+    '<div class="m">同一項目指定給多個單位時，會在各單位章節各出現一次；章節內依狀態排序（待回覆 → 已回覆待確認 → 未指派 → 已結案）。截圖為系統自動取景，標註位置以紅點標示；舊標註以目前模型重拍。</div>' + sum + body + '</body></html>';
+}
+async function runReport() {
+  if (repState.run) return;
+  if (!ready) return alert('模型還沒載入完成，請稍後再試');
+  var info = repRefresh();
+  if (!info.n) return alert('沒有符合的項目');
+  repState.run = true; repState.cancel = false;
+  $('#rGo').textContent = '停止'; $('#rGo').onclick = function () { repState.cancel = true; };
+  $('#rBarWrap').style.display = 'block'; $('#rOut').style.display = 'none'; $('#rFill').style.width = '0';
+  var saved = null; try { saved = viewer.getState({ viewport: true }); } catch (e) {}
+  var shots = {}, done = 0, seen = {}, list = [];
+  info.ch.forEach(function (c) { c.items.forEach(function (it) { var k = it.type + it.id; if (!seen[k]) { seen[k] = 1; list.push(it); } }); });
+  for (var i = 0; i < list.length; i++) {
+    if (repState.cancel) break;
+    var it = list[i];
+    $('#rMsg').textContent = '截圖中 ' + (i + 1) + '／' + list.length + '：' + (it.type === '標註' ? it.id : (it.o['視點名稱'] || '視點'));
+    try { shots[it.type + it.id] = await shotOf(it); } catch (e) { shots[it.type + it.id] = { img: null, note: '截圖失敗：' + e.message }; }
+    $('#rFill').style.width = ((i + 1) / list.length * 100) + '%';
+  }
+  // 還原畫面
+  try { setPlanes([]); marks = null; drawMarks(); if (saved) viewer.restoreState(saved, { viewport: true }, true); } catch (e) {}
+  drawPins();
+  var cancelled = repState.cancel;
+  repState.run = false; $('#rGo').textContent = '產生報告'; $('#rGo').onclick = runReport;
+  if (cancelled) { $('#rMsg').textContent = '已停止，沒有產生報告。'; return; }
+  repState.html = buildReport(info, shots);
+  repState.name = '2135模型標註報告_' + new Date().toISOString().slice(0, 10) + '.html';
+  if (repState.url) URL.revokeObjectURL(repState.url);
+  repState.url = URL.createObjectURL(new Blob([repState.html], { type: 'text/html' }));
+  var noImg = Object.keys(shots).filter(function (k) { return !shots[k].img; }).length;
+  $('#rMsg').textContent = '完成，共 ' + list.length + ' 項' + (noImg ? '（' + noImg + ' 項沒有截圖）' : '') + '。';
+  $('#rOut').style.display = 'flex';
+}
+$('#repBtn').onclick = function () {
+  $('#rUnit').innerHTML = '<option value="__all">全部單位</option>' + UNITS.map(function (u) { return '<option>' + u + '</option>'; }).join('') + '<option value="__none">未指定單位</option>';
+  $('#rOut').style.display = 'none'; $('#rBarWrap').style.display = 'none'; $('#rMsg').textContent = '';
+  $('#repBox').classList.add('on'); repRefresh();
+};
+$('#rClose').onclick = function () { if (repState.run) repState.cancel = true; $('#repBox').classList.remove('on'); };
+['#rUnit', '#rVp', '#rClosed'].forEach(function (q) { $(q).onchange = repRefresh; });
+$('#rGo').onclick = runReport;
+$('#rOpen').onclick = function () { window.open(repState.url, '_blank'); };
+$('#rSave').onclick = function () { var a = document.createElement('a'); a.href = repState.url; a.download = repState.name; document.body.appendChild(a); a.click(); a.remove(); };
+
+/* ----- 模型更新：瀏覽器直接傳到 APS，轉完自動變成目前模型 ----- */
+var uploading = false;
+$('#nwdFile').onchange = function () { var f = this.files[0]; $('#mVer').value = f ? versionOf(f.name) : ''; };
+function mLog(t) { var el = $('#mLog'); el.textContent += t + '\n'; el.scrollTop = el.scrollHeight; }
+function mPct(p, t) { $('#mFill').style.width = p + '%'; $('#mPct').textContent = t || (Math.round(p) + '%'); }
+var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+
+async function uploadModel() {
+  var file = $('#nwdFile').files[0], ver = $('#mVer').value.trim();
+  if (!file) return alert('請先選擇 .nwd 檔');
+  if (!/\.nwd$/i.test(file.name)) return alert('只能上傳 .nwd 檔');
+  if (!ver) return alert('請填模型版本');
+  if (data.model && data.model.pending && !confirm('已有一個模型正在轉檔（' + data.model.pending.name + '），還要再傳一個嗎？')) return;
+  if (!confirm('要上傳 ' + file.name + '（' + (file.size / 1048576).toFixed(0) + ' MB）嗎？\n上傳和轉檔期間大家仍看目前這一版，轉完才會自動切換。')) return;
+  if (uploading) return; uploading = true;
+  $('#mProg').style.display = 'block'; $('#mLog').textContent = ''; mPct(0, '準備中…');
+  try {
+    var key = file.name, chunk = Math.max(CFG.minPart, Math.ceil(file.size / (CFG.batch * 4)));
+    var total = Math.ceil(file.size / chunk), urls = [], uploadKey = '';
+    mLog('檔案 ' + (file.size / 1048576).toFixed(1) + ' MB，分 ' + total + ' 段上傳');
+    var ensureUrl = async function (i, force) {
+      if (force) urls[i] = null;
+      while (!urls[i]) {
+        var first = force ? i + 1 : urls.length + 1, n = force ? 1 : Math.min(CFG.batch, total - urls.length);
+        var r = await api({ action: 'getSignedUrl', objectKey: key, parts: n, firstPart: first, uploadKey: uploadKey });
+        uploadKey = r.uploadKey || uploadKey;
+        r.urls.forEach(function (u, k) { urls[first - 1 + k] = u; });
+        force = false;
+      }
+      return urls[i];
+    };
+    for (var i = 0; i < total; i++) {
+      var blob = file.slice(i * chunk, Math.min((i + 1) * chunk, file.size)), tries = 0;
+      while (true) {
+        try {
+          var res = await fetch(await ensureUrl(i, tries > 0), { method: 'PUT', body: blob });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          break;
+        } catch (e) {
+          if (++tries >= 4) throw new Error('第 ' + (i + 1) + ' 段失敗：' + e.message);
+          mLog('第 ' + (i + 1) + ' 段重試 ' + tries); await sleep(2000);
+        }
+      }
+      mPct((i + 1) / total * 85, '上傳中 ' + (i + 1) + '/' + total + ' 段');
+    }
+    mLog('上傳完成，送出轉檔…');
+    var fin = await api({ action: 'finalizeUpload', objectKey: key, uploadKey: uploadKey });
+    var tr = await api({ action: 'translate', objectId: fin.objectId });
+    await api({ action: 'modelStart', name: key, version: ver, urn: tr.urn });
+    await load();
+    mPct(88, '轉檔中（可能要幾分鐘到幾十分鐘，關掉頁面也會繼續）');
+    var st = '', unknown = 0;
+    while (true) {
+      await sleep(CFG.poll || 15000);
+      var s2 = await api({ action: 'translateStatus', urn: tr.urn });
+      st = s2.status; mLog('轉檔狀態：' + st + ' ' + (s2.progress || ''));
+      if (st === 'success' || st === 'failed' || st === 'timeout') break;
+      if (st === 'unknown' && ++unknown > 5) throw new Error('查不到轉檔狀態，稍後重新整理頁面看紀錄');
+    }
+    await load();
+    if (st !== 'success') throw new Error('轉檔失敗（' + st + '），大家仍看上一版');
+    mPct(100, '完成'); mLog('✔ 新版 ' + ver + ' 已設為目前模型。請按瀏覽器重新整理載入。');
+  } catch (e) { mLog('✖ ' + e.message); alert('失敗：' + e.message); }
+  uploading = false;
+}
+$('#mGo').onclick = uploadModel;
+
+/* ----- 上傳 ----- */
+$('#drop').onclick = function () { $('#file').click(); };
+$('#file').onclick = function (e) { e.stopPropagation(); };
+$('#drop').ondragover = function (e) { e.preventDefault(); };
+$('#drop').ondrop = function (e) { e.preventDefault(); readFiles(e.dataTransfer.files); };
+$('#file').onchange = function () { readFiles(this.files); this.value = ''; };
+
+async function readFiles(files) {
+  pending = []; var errors = [];
+  for (var f of Array.from(files)) {
+    try { pending = pending.concat(parseExchange(await f.text(), f.name)); }
+    catch (e) { errors.push(f.name + '：' + e.message); }
+  }
+  var known = {};
+  data.viewpoints.forEach(function (v) { known[v['視點 GUID']] = v['RFI 編號']; });
+  pending.forEach(function (v) { if (v.guid in known) { v.exists = true; if (known[v.guid]) v.rfi = known[v.guid]; } });
+  renderPreview(errors);
+}
+function renderPreview(errors) {
+  $('#preview').innerHTML = (errors || []).map(function (x) { return '<p class="rep">' + esc(x) + '</p>'; }).join('') +
+    (!pending.length ? '<p class="rep">沒有找到視點</p>' :
+    '<p style="margin-top:10px">共 ' + pending.length + ' 個視點。RFI 編號可直接修改，留空會標成「待確認」；填 <b>00</b> 代表標準視點（只用來快速跳空間，不用回覆）。指定回覆單位已有的不會被覆蓋。</p>' +
+    '<label>空白欄位一次填入</label><input id="fill" placeholder="RFI-JC-126，或 00＝標準視點">' +
+    '<table><tr><th>視點</th><th style="width:130px">RFI 編號</th></tr>' + pending.map(function (v, i) {
+      return '<tr><td>' + esc(v.name) + (v.exists ? ' <span class="meta">（更新）</span>' : '') +
+        '<div class="chks sm">' + UNITS.map(function (u) { return '<label class="chk"><input type="checkbox" class="pa" data-i="' + i + '" value="' + u + '"' + (v.assign.indexOf(u) >= 0 ? ' checked' : '') + '> ' + u + '</label>'; }).join('') + '</div></td><td><input data-i="' + i + '" value="' + esc(v.rfi) + '"></td></tr>';
+    }).join('') + '</table><button class="main" id="push">寫入 Google Sheet</button>');
+  if (!pending.length) return;
+  $('#fill').onchange = function () {
+    var id = /^\s*0+\s*$/.test(this.value) ? '00' : findRfis(this.value)[0]; if (!id) return;
+    pending.forEach(function (v) { if (!v.rfi) v.rfi = id; }); renderPreview();
+  };
+  $('#preview table').onchange = function (e) {
+    if (e.target.classList.contains('pa')) { var q = pending[e.target.dataset.i]; q.assign = Array.from(document.querySelectorAll('.pa[data-i="' + e.target.dataset.i + '"]:checked')).map(function (x) { return x.value; }); return; }
+    var v = pending[e.target.dataset.i]; v.rfi = /^\s*0+\s*$/.test(e.target.value) ? '00' : (findRfis(e.target.value)[0] || ''); e.target.value = v.rfi; };
+  $('#push').onclick = function () {
+    busy(this, async function () {
+      var r = await api({ action: 'upload', viewpoints: pending });
+      pending = []; $('#preview').innerHTML = '<p class="rep">完成：新增 ' + r.added + ' 筆，更新 ' + r.updated + ' 筆</p>';
+      await load();
+    });
+  };
+}
+
+$('#aUnit').value = store('unit2135');
+$('#units').innerHTML = UNITS.map(function (u) { return '<option value="' + u + '">'; }).join('');
+$('#aAssign').innerHTML = chks('asgA', []);
+load().then(startViewer);
+</script>
+</body>
+</html>
