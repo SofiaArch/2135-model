@@ -273,6 +273,27 @@ function annToLocal(a, scale, off) {
   if (a['座標基準'] !== 'WORLD_M') return { x: x, y: y, z: z };
   return { x: x / scale - off.x, y: y / scale - off.y, z: z / scale - off.z };
 }
+
+// ----- 標註當下的鏡頭（存世界座標 m，換模型版本也對得上）-----
+function viewToJson(vp, planes, scale, off) {
+  var r = function (a) { return a.map(function (x) { return Math.round(x * 1000) / 1000; }); };
+  var w = function (a) { var q = toWorldM({ x: a[0], y: a[1], z: a[2] }, scale, off); return r([q.x, q.y, q.z]); };
+  var o = { e: w(vp.eye), t: w(vp.target), u: r(vp.up), f: Math.round(vp.fieldOfView * 100) / 100, o: vp.isOrthographic ? 1 : 0 };
+  if (vp.isOrthographic) o.h = Math.round(vp.orthographicHeight * scale * 1000) / 1000;
+  if (planes && planes.length) o.c = planes.map(function (p) { return [p[0], p[1], p[2], Math.round(scale * (p[3] - (p[0] * off.x + p[1] * off.y + p[2] * off.z)) * 1000) / 1000]; });
+  return JSON.stringify(o);
+}
+function jsonToView(str, scale, off) {
+  var o; try { o = JSON.parse(str); } catch (e) { return null; }
+  if (!o || !o.e || !o.t || !o.u) return null;
+  var l = function (a) { return [a[0] / scale - off.x, a[1] / scale - off.y, a[2] / scale - off.z]; };
+  var e = l(o.e), t = l(o.t);
+  var dist = Math.hypot(e[0] - t[0], e[1] - t[1], e[2] - t[2]);
+  return {
+    eye: e, target: t, up: o.u, fov: o.f || 45, ortho: !!o.o, orthoHeight: o.o ? (o.h || 1) / scale : dist, dist: dist,
+    planes: (o.c || []).map(function (p) { var d = p[3] / scale + (p[0] * off.x + p[1] * off.y + p[2] * off.z); return [p[0], p[1], p[2], d]; })
+  };
+}
 </script>
 
 <script>
@@ -371,7 +392,7 @@ var $ = function (s) { return document.querySelector(s); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
 var viewer = null, ready = false, scale = FT, off = { x: 0, y: 0, z: 0 };
 var data = { annotations: [], viewpoints: [], replies: [] };
-var picked = null, marks = null, open = { ann: '', vp: '' }, pending = [];
+var picked = null, pickedView = null, marks = null, open = { ann: '', vp: '' }, pending = [];
 
 function status(t) { $('#status').textContent = t || ''; $('#status').style.display = t ? 'block' : 'none'; }
 
@@ -578,11 +599,27 @@ function selectAnn(id, move) {
   var a = data.annotations.find(function (x) { return x['標註 ID'] === id; });
   var p = a && ready && annToLocal(a, scale, off);
   if (p && move) {
-    setPlanes([]); marks = null; drawMarks();
-    var t = new THREE.Vector3(p.x, p.y, p.z), d = 8 / scale;
-    viewer.navigation.setView(t.clone().add(new THREE.Vector3(d, -d, d * 0.8)), t);
-    viewer.navigation.setCameraUpVector(new THREE.Vector3(0, 0, 1));
+    flyAnn(a, p);
   }
+}
+// 有記錄視角就回到當初標註的鏡頭；舊標註沒有，就從標註點斜上方約 5 m 看
+function flyAnn(a, p) {
+  var s = a && a['視角'] ? jsonToView(a['視角'], scale, off) : null;
+  marks = null; drawMarks();
+  if (s) {
+    viewer.restoreState({ viewport: {
+      eye: s.eye, target: s.target, up: s.up, worldUpVector: [0, 0, 1], pivotPoint: s.target,
+      distanceToOrbit: s.dist, aspectRatio: viewer.container.clientWidth / viewer.container.clientHeight,
+      projection: s.ortho ? 'orthographic' : 'perspective', isOrthographic: s.ortho,
+      fieldOfView: s.fov, orthographicHeight: s.orthoHeight
+    } }, { viewport: true }, true);
+    setPlanes(s.planes);
+    return;
+  }
+  setPlanes([]);
+  var t = new THREE.Vector3(p.x, p.y, p.z), d = 3 / scale;
+  viewer.navigation.setView(t.clone().add(new THREE.Vector3(d, -d, d * 0.8)), t);
+  viewer.navigation.setCameraUpVector(new THREE.Vector3(0, 0, 1));
 }
 
 async function startViewer() {
@@ -612,6 +649,12 @@ async function startViewer() {
       var hit = viewer.clientToWorld(e.clientX - r.left, e.clientY - r.top);
       if (!hit || !hit.point) return;
       picked = { x: hit.point.x, y: hit.point.y, z: hit.point.z };
+      pickedView = null;
+      try {
+        var vp = viewer.getState({ viewport: true }).viewport;
+        var pl = (viewer.getCutPlanes ? viewer.getCutPlanes() : []).map(function (q) { return [q.x, q.y, q.z, q.w]; });
+        if (vp && vp.eye && vp.target && vp.up) pickedView = viewToJson(vp, pl, scale, off);
+      } catch (err) { pickedView = null; }
       var w = toWorldM(picked, scale, off);
       $('#coord').textContent = '座標（m）X ' + w.x.toFixed(3) + '　Y ' + w.y.toFixed(3) + '　Z ' + w.z.toFixed(3);
       drawPins();
@@ -654,8 +697,8 @@ $('#aAdd').onclick = function () {
     var w = toWorldM(picked, scale, off);
     var asg = Array.from(document.querySelectorAll('#aAssign .asgA:checked')).map(function (x) { return x.value; });
     await api({ action: 'write', assign: asg, rfi: findRfis($('#aRfi').value)[0] || $('#aRfi').value.trim(), text: text, unit: unit,
-                x: w.x.toFixed(3), y: w.y.toFixed(3), z: w.z.toFixed(3), version: modelVer() });
-    store('unit2135', unit); picked = null; $('#aText').value = ''; $('#aRfi').value = ''; $('#aAssign').innerHTML = chks('asgA', []); $('#coord').textContent = '點一下模型取得座標';
+                x: w.x.toFixed(3), y: w.y.toFixed(3), z: w.z.toFixed(3), version: modelVer(), view: pickedView || '' });
+    store('unit2135', unit); picked = null; pickedView = null; $('#aText').value = ''; $('#aRfi').value = ''; $('#aAssign').innerHTML = chks('asgA', []); $('#coord').textContent = '點一下模型取得座標';
     await load();
   });
 };
@@ -806,10 +849,8 @@ async function shotOf(it) {
   if (it.type === '標註') {
     var p = annToLocal(it.o, scale, off);
     if (!p) return { img: null, note: '座標無法使用，無截圖' };
-    setPlanes([]); marks = null; drawMarks();
-    var t = new THREE.Vector3(p.x, p.y, p.z), d = 8 / scale;
-    viewer.navigation.setView(t.clone().add(new THREE.Vector3(d, -d, d * 0.8)), t);
-    viewer.navigation.setCameraUpVector(new THREE.Vector3(0, 0, 1));
+    flyAnn(it.o, p);
+    var t = new THREE.Vector3(p.x, p.y, p.z);
     await settle(1200);
     var r = await grab(w, h); if (!r) return { img: null, note: '截圖失敗' };
     var c = viewer.worldToClient(t); if (c.z <= 1) drawPin(r.g, c.x * k, c.y * k, it.id, k);
