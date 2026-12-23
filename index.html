@@ -104,7 +104,7 @@ td input{padding:3px 5px;font-size:12px}
   <button id="reset" class="small">清除剖切／回全景</button>
 </div>
 <aside>
-  <header><div><h1>模型標註</h1><div id="modelInfo" style="font-size:11px;opacity:.85;margin-top:2px"></div></div><span><button id="repBtn">下載報告</button> <button id="reload">重新整理</button> <button id="gear">設定</button></span></header>
+  <header><div><h1>模型標註</h1><div id="modelInfo" style="font-size:11px;opacity:.85;margin-top:2px"></div></div><span><button id="repBtn">下載報告</button> <button id="reload">重新整理</button></span></header>
   <nav><button data-t="ann" class="on">標註</button><button data-t="vp">視點</button><button data-t="up">上傳</button></nav>
   <section id="ann" class="on">
     <div class="coord" id="coord">點一下模型取得座標</div>
@@ -135,10 +135,14 @@ td input{padding:3px 5px;font-size:12px}
   </section>
   <div class="rbox" id="repBox">
     <h3>下載報告（含截圖與回覆）</h3>
-    <div class="meta">依單位分組，每個單位一章；同一項目指定給多個單位時，會在各單位章節各出現一次。</div>
-    <div class="row"><label>範圍</label><select id="rUnit"></select></div>
+    <div class="meta">依編號排列，每個項目只出現一次；單位資訊寫在各項目內。已結案的標註並列「處理前／處理後」兩張照片。</div>
+    <div class="row"><label>日期依</label><select id="rDateBy"><option value="c">建立日期（標註新增）</option><option value="x">結案日期</option></select></div>
+    <div class="row"><label>日期</label><input type="date" id="rFrom"> ～ <input type="date" id="rTo"></div>
+    <div class="row chks"><button class="small" data-rq="today">今天</button> <button class="small" data-rq="7">近 7 天</button> <button class="small" data-rq="month">本月</button> <button class="small" data-rq="all">全部</button></div>
+    <div class="row"><label>單位（選填）</label><select id="rUnit"></select></div>
     <div class="row chks"><label class="chk"><input type="checkbox" id="rVp" checked> 包含視點</label>
       <label class="chk"><input type="checkbox" id="rClosed" checked> 包含已結案</label></div>
+    <div class="meta">視點沒有建立日期，用「建立日期」篩選時不受日期限制；用「結案日期」時只收錄該期間結案的視點。</div>
     <div class="meta" id="rCount" style="margin-top:8px"></div>
     <div class="bar" id="rBarWrap" style="display:none"><i id="rFill"></i></div>
     <div class="meta" id="rMsg"></div>
@@ -392,18 +396,28 @@ var $ = function (s) { return document.querySelector(s); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
 var viewer = null, ready = false, scale = FT, off = { x: 0, y: 0, z: 0 };
 var data = { annotations: [], viewpoints: [], replies: [] };
-var picked = null, pickedView = null, marks = null, open = { ann: '', vp: '' }, pending = [];
+var picked = null, pickedView = null, pickedShot = null, marks = null, open = { ann: '', vp: '' }, pending = [];
 
 function status(t) { $('#status').textContent = t || ''; $('#status').style.display = t ? 'block' : 'none'; }
 
+var adminOnce = '';
+try { localStorage.removeItem('admin2135'); } catch (e) {}   // 管理碼不再存在瀏覽器，每次上傳都要輸入
+// 需要管理碼的操作：每次詢問，只用於這一次，不儲存
+async function withAdmin(fn) {
+  var c = prompt('請輸入管理碼（只用於這一次，不會儲存）');
+  if (!c || !c.trim()) return;
+  adminOnce = c.trim();
+  try { return await fn(); } finally { adminOnce = ''; }
+}
 async function api(body, retried) {
-  body.code = store('code2135'); body.adminCode = store('admin2135');
+  body.code = store('code2135'); if (adminOnce) body.adminCode = adminOnce;
   var r = await fetch(CFG.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
   var j = await r.json();
-  if (!j.success && (j.error === 'NEED_CODE' || j.error === 'NEED_ADMIN') && !retried) {
-    var c = prompt(j.error === 'NEED_CODE' ? '請輸入通行碼' : '請輸入管理碼');
-    if (c) { store(j.error === 'NEED_CODE' ? 'code2135' : 'admin2135', c.trim()); return api(body, true); }
+  if (!j.success && j.error === 'NEED_CODE' && !retried) {
+    var c = prompt('請輸入通行碼');
+    if (c) { store('code2135', c.trim()); return api(body, true); }
   }
+  if (!j.success && j.error === 'NEED_ADMIN') throw new Error('管理碼錯誤或未輸入');
   if (!j.success) throw new Error(j.error);
   return j;
 }
@@ -439,13 +453,13 @@ function annCard(a) {
   var head = '<span class="dot ' + st + '"></span>';
   if (!on) {
     return '<div class="card cp st-' + st + '" data-ann="' + esc(id) + '"><span class="t">' + head + (a['RFI 編號'] ? '<b>' + esc(a['RFI 編號']) + '</b>　' : '') + esc(a['標註文字']) + '</span>' +
-      '<div class="meta">' + esc(id) + '　' + esc(a['標註單位']) + '</div>' + chipsHtml('標註', id, a) + '</div>';
+      '<div class="meta">' + (a._pending ? '儲存中…' : esc(id)) + '　' + esc(a['標註單位']) + '</div>' + chipsHtml('標註', id, a) + '</div>';
   }
   var closed = st === 'closed';
   return '<div class="card cp on st-' + st + '" data-ann="' + esc(id) + '">' +
     '<div class="meta">' + esc(id) + '　' + esc(a['建立時間']) + '　' + STATE[st] + '</div>' +
     '<span class="t">' + head + (a['RFI 編號'] ? '<b>' + esc(a['RFI 編號']) + '</b>　' : '') + esc(a['標註單位']) + '</span><div>' + esc(a['標註文字']) + '</div>' + chipsHtml('標註', id, a) +
-    repliesHtml('標註', id, a['回覆單位'], a['回覆']) +
+    repliesHtml('標註', id, a['回覆單位'], a['回覆']) + shotLinks(a) +
     (closed ? '<div class="meta" style="margin-top:6px">已結案：' + esc(a['結案時間']) + (a['結案者'] ? '（' + esc(a['結案者']) + '）' : '') + '</div>' : '') +
     '<button class="small closeBtn" data-closed="' + (closed ? '0' : '1') + '" style="margin-top:8px">' + (closed ? '重新開啟' : '✔ 結案（問題已處理完畢）') + '</button>' +
     assignEditor('標註', id, a) + replyForm('標註', id, a['RFI 編號']) +
@@ -481,7 +495,7 @@ function vpCard(v, hideGroup, hideVer) {
     '<span class="t">' + dot + '<b>' + esc(v['視點名稱']) + '</b>' + vpLink(v) + '</span>' +
     '<div class="meta">' + esc(v['視點群組']) + '　模型 ' + esc(v['模型版本']) + '　' + RS[st] + '</div>' +
     (v['畫面標註文字'] ? '<div>' + esc(v['畫面標註文字']) + '</div>' : '') + chipsHtml('視點', id, v) +
-    repliesHtml('視點', id, v['回覆單位'], v['回覆']) +
+    repliesHtml('視點', id, v['回覆單位'], v['回覆']) + shotLinks(v) +
     (closed ? '<div class="meta" style="margin-top:6px">已結案：' + esc(v['結案時間']) + (v['結案者'] ? '（' + esc(v['結案者']) + '）' : '') + '</div>' : '') +
     '<button class="small closeBtn" data-type="視點" data-closed="' + (closed ? '0' : '1') + '" style="margin-top:8px">' + (closed ? '重新開啟' : '✔ 結案（問題已處理完畢）') + '</button>' +
     assignEditor('視點', id, v) + replyForm('視點', id, v['RFI 編號']) + '</div>';
@@ -602,7 +616,7 @@ function selectAnn(id, move) {
     flyAnn(a, p);
   }
 }
-// 有記錄視角就回到當初標註的鏡頭；舊標註沒有，就從標註點斜上方約 5 m 看
+// 有記錄視角就回到當初標註的鏡頭；舊標註沒有，就從標註點斜上方 1 m 看
 function flyAnn(a, p) {
   var s = a && a['視角'] ? jsonToView(a['視角'], scale, off) : null;
   marks = null; drawMarks();
@@ -617,7 +631,7 @@ function flyAnn(a, p) {
     return;
   }
   setPlanes([]);
-  var t = new THREE.Vector3(p.x, p.y, p.z), d = 3 / scale;
+  var t = new THREE.Vector3(p.x, p.y, p.z), d = 1 / scale / Math.sqrt(2.64);   // 與標註點直線距離 1 m
   viewer.navigation.setView(t.clone().add(new THREE.Vector3(d, -d, d * 0.8)), t);
   viewer.navigation.setCameraUpVector(new THREE.Vector3(0, 0, 1));
 }
@@ -655,6 +669,7 @@ async function startViewer() {
         var pl = (viewer.getCutPlanes ? viewer.getCutPlanes() : []).map(function (q) { return [q.x, q.y, q.z, q.w]; });
         if (vp && vp.eye && vp.target && vp.up) pickedView = viewToJson(vp, pl, scale, off);
       } catch (err) { pickedView = null; }
+      pickedShot = snap(1280, new THREE.Vector3(picked.x, picked.y, picked.z), '標註位置').catch(function () { return null; });
       var w = toWorldM(picked, scale, off);
       $('#coord').textContent = '座標（m）X ' + w.x.toFixed(3) + '　Y ' + w.y.toFixed(3) + '　Z ' + w.z.toFixed(3);
       drawPins();
@@ -677,11 +692,6 @@ $('#reload').onclick = load;
 $('#vpFind').oninput = renderVp;
 $('#annFind').oninput = function () { annQ = this.value.trim().toLowerCase(); renderAnn(); drawPins(); };
 $('#reset').onclick = function () { if (!ready) return; setPlanes([]); marks = null; drawMarks(); viewer.navigation.toPerspective(); viewer.autocam.goHome(); };
-$('#gear').onclick = function () {
-  var c = prompt('通行碼（沒有就留空）', store('code2135')); if (c === null) return; store('code2135', c.trim());
-  var a = prompt('管理碼（只有上傳模型、上傳視點 XML 需要；沒有就留空）', store('admin2135')); if (a !== null) store('admin2135', a.trim());
-  location.reload();
-};
 
 async function busy(btn, fn) {
   btn.disabled = true;
@@ -689,18 +699,34 @@ async function busy(btn, fn) {
   btn.disabled = false;
 }
 
-$('#aAdd').onclick = function () {
+$('#aAdd').onclick = async function () {
   var text = $('#aText').value.trim(), unit = $('#aUnit').value.trim();
   if (!picked) return alert('請先在模型上點一個位置');
   if (!text || !unit) return alert('標註文字和標註單位必填');
-  busy(this, async function () {
-    var w = toWorldM(picked, scale, off);
-    var asg = Array.from(document.querySelectorAll('#aAssign .asgA:checked')).map(function (x) { return x.value; });
-    await api({ action: 'write', assign: asg, rfi: findRfis($('#aRfi').value)[0] || $('#aRfi').value.trim(), text: text, unit: unit,
-                x: w.x.toFixed(3), y: w.y.toFixed(3), z: w.z.toFixed(3), version: modelVer(), view: pickedView || '' });
-    store('unit2135', unit); picked = null; pickedView = null; $('#aText').value = ''; $('#aRfi').value = ''; $('#aAssign').innerHTML = chks('asgA', []); $('#coord').textContent = '點一下模型取得座標';
-    await load();
-  });
+  // 先顯示、後儲存：標註立刻出現在清單和模型上（標示「儲存中」），上傳在背景進行
+  var f = { picked: picked, view: pickedView, shotP: pickedShot, text: text, unit: unit, rfiRaw: $('#aRfi').value,
+            asg: Array.from(document.querySelectorAll('#aAssign .asgA:checked')).map(function (x) { return x.value; }) };
+  var w = toWorldM(f.picked, scale, off), rfi = findRfis(f.rfiRaw)[0] || f.rfiRaw.trim();
+  var tmpId = '儲存中-' + Date.now();
+  var tmp = { '標註 ID': tmpId, 'RFI 編號': rfi, 'X（m）': w.x.toFixed(3), 'Y（m）': w.y.toFixed(3), 'Z（m）': w.z.toFixed(3), '標註文字': text, '標註單位': unit,
+              '建立時間': '儲存中…', '座標基準': 'WORLD_M', '指定回覆單位': f.asg.join(','), _pending: true };
+  data.annotations.push(tmp);
+  store('unit2135', unit); picked = null; pickedView = null; pickedShot = null; $('#aText').value = ''; $('#aRfi').value = ''; $('#aAssign').innerHTML = chks('asgA', []); $('#coord').textContent = '點一下模型取得座標';
+  renderAnn(); renderFilters(); drawPins();
+  var drop = function () { data.annotations = data.annotations.filter(function (x) { return x['標註 ID'] !== tmpId; }); };
+  try {
+    var shot = null; try { shot = f.shotP ? await f.shotP : null; } catch (e) { shot = null; }
+    var wr = await api({ action: 'write', assign: f.asg, rfi: rfi, text: text, unit: unit,
+                x: w.x.toFixed(3), y: w.y.toFixed(3), z: w.z.toFixed(3), version: modelVer(), view: f.view || '', shot: shot || '' });
+    drop();
+    if (wr.ann) { data.annotations.push(wr.ann); renderAnn(); renderFilters(); drawPins(); } else { await load(); }
+    if (!shot || wr.shotError) alert('標註已新增，但截圖沒有存成功' + (wr.shotError ? '：' + wr.shotError : '') + '。');
+  } catch (e) {
+    drop(); renderAnn(); renderFilters(); drawPins();
+    // 失敗時把填的內容放回去，讓使用者可以再按一次
+    picked = f.picked; pickedView = f.view; pickedShot = f.shotP; $('#aText').value = text; $('#aUnit').value = unit; $('#aRfi').value = f.rfiRaw;
+    alert('新增失敗：' + e.message + '\n內容已放回表單，請再按一次「新增標註」。');
+  }
 };
 
 document.querySelector('aside').addEventListener('change', function (e) {
@@ -715,7 +741,7 @@ $('#fBtns').onclick = function (e) {
 document.querySelector('aside').addEventListener('click', function (e) {
   if (e.target.classList.contains('useModel')) {
     if (!confirm('改用這一版模型？大家下次開啟或重新整理頁面就會看到。')) return;
-    return busy(e.target, async function () { await api({ action: 'useModel', urn: e.target.dataset.urn }); await load(); alert('已切換，請按「重新整理」或重開頁面載入。'); });
+    return busy(e.target, async function () { await withAdmin(function () { return api({ action: 'useModel', urn: e.target.dataset.urn }); }); await load(); alert('已切換，請按「重新整理」或重開頁面載入。'); });
   }
   var sc = e.target.closest('.sc:not(.vsc)');
   if (sc) { sf = sf === sc.dataset.s ? '' : sc.dataset.s; renderAnn(); return drawPins(); }
@@ -735,7 +761,13 @@ document.querySelector('aside').addEventListener('click', function (e) {
   if (e.target.classList.contains('closeBtn')) {
     var cl = e.target.dataset.closed === '1', isVp = e.target.dataset.type === '視點';
     return busy(e.target, async function () {
-      await api({ action: 'close', targetType: isVp ? '視點' : '標註', id: isVp ? open.vp : open.ann, closed: cl, by: store('unit2135') });
+      var cid = isVp ? open.vp : open.ann, shot = '';
+      if (cl) {
+        var co = isVp ? data.viewpoints.find(function (v) { return v['視點 GUID'] === cid; }) : data.annotations.find(function (a) { return a['標註 ID'] === cid; });
+        if (co) shot = await closeShot({ type: isVp ? '視點' : '標註', id: cid, o: co }) || '';
+      }
+      var cr = await api({ action: 'close', targetType: isVp ? '視點' : '標註', id: cid, closed: cl, by: store('unit2135'), shot: shot });
+      if (cl && (!shot || cr.shotError)) alert('已結案，但結案截圖沒有存成功' + (cr.shotError ? '：' + cr.shotError : '') + '。');
       if (cl) { if (isVp) open.vp = ''; else open.ann = ''; }
       await load();
     });
@@ -761,7 +793,7 @@ document.querySelector('aside').addEventListener('click', function (e) {
   if (form || e.target.tagName === 'A') return;
   var card = e.target.closest('.card');
   if (!card) return;
-  if (card.dataset.ann !== undefined) selectAnn(card.dataset.ann, true);
+  if (card.dataset.ann !== undefined) { if (String(card.dataset.ann).indexOf('儲存中-') === 0) return; selectAnn(card.dataset.ann, true); }
   if (card.dataset.vp !== undefined) {
     open.vp = card.dataset.vp; renderVp();
     var v = data.viewpoints.find(function (x) { return x['視點 GUID'] === open.vp; });
@@ -801,11 +833,21 @@ function repChapters(items, unit) {
 }
 function repRefresh() {
   var opt = { vps: $('#rVp').checked, closed: $('#rClosed').checked }, unit = $('#rUnit').value;
+  var by = $('#rDateBy').value, d1 = $('#rFrom').value, d2 = $('#rTo').value;
   var ch = repChapters(repItems(opt), unit === '__all' ? '' : unit);
+  if (d1 || d2) ch.forEach(function (c) {
+    c.items = c.items.filter(function (it) {
+      var t = by === 'x' ? String(it.o['結案時間'] || '').slice(0, 10) : (it.type === '標註' ? String(it.o['建立時間'] || '').slice(0, 10) : '*');
+      if (t === '*') return true;
+      if (!t) return false;
+      return (!d1 || t >= d1) && (!d2 || t <= d2);
+    });
+  });
+  ch = ch.filter(function (c) { return c.items.length; });
   var seen = {}; ch.forEach(function (c) { c.items.forEach(function (it) { seen[it.type + it.id] = 1; }); });
   var n = Object.keys(seen).length;
   $('#rCount').textContent = '將收錄 ' + n + ' 項（每項約 3 秒，預估 ' + Math.max(1, Math.round(n * 3 / 60)) + ' 分鐘）。產生期間請停在這個頁面。';
-  return { ch: ch, n: n, opt: opt, unit: unit };
+  return { ch: ch, n: n, opt: opt, unit: unit, dateTxt: (d1 || d2) ? ((by === 'x' ? '結案日期 ' : '建立日期 ') + (d1 || '起') + ' ～ ' + (d2 || '今')) : '' };
 }
 var sleep2 = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 async function settle(ms) {
@@ -843,9 +885,50 @@ function drawPin(g, x, y, label, k) {
   g.fillStyle = '#1a237e'; g.fillRect(bx, by, tw + 12 * k, 20 * k); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(label, bx + 6 * k, by + 10 * k);
   g.restore();
 }
+// 目前畫面截圖（可在 t 位置畫紅點＋標籤）→ dataURL 或 null
+async function snap(w, t, label) {
+  var W = viewer.container.clientWidth, H = viewer.container.clientHeight, h = Math.round(w * H / W), k = w / W;
+  var r = await grab(w, h); if (!r) return null;
+  if (t) { var c = viewer.worldToClient(t); if (c.z <= 1) drawPin(r.g, c.x * k, c.y * k, label, k); }
+  return r.c.toDataURL('image/jpeg', 0.82);
+}
+// 結案截圖：飛到這筆標註／視點的視角拍一張，拍完還原鏡頭與剖切
+async function closeShot(it) {
+  if (!ready) return null;
+  var saved = null, pl = [];
+  try { saved = viewer.getState({ viewport: true }); pl = (viewer.getCutPlanes ? viewer.getCutPlanes() : []).map(function (q) { return [q.x, q.y, q.z, q.w]; }); } catch (e) {}
+  var r = null; try { r = await shotOf(it, 1280); } catch (e) {}
+  try { setPlanes(pl); marks = null; drawMarks(); if (saved) viewer.restoreState(saved, { viewport: true }, true); } catch (e) {}
+  drawPins();
+  return r && r.img || null;
+}
+async function fetchShot(id) {
+  try { var r = await api({ action: 'getImage', id: id }); return r.data || null; } catch (e) { return null; }
+}
+// 報告用：標註＝標註時＋結案後；視點＝結案後。沒有存檔的就補拍
+async function shotsFor(it) {
+  var o = it.o, list = [];
+  var idA = it.type === '標註' ? o['標註截圖'] : '', idC = it.st === 'closed' ? o['結案截圖'] : '';
+  var a = idA ? await fetchShot(idA) : null, c = idC ? await fetchShot(idC) : null, s0;
+  if (it.type === '標註') {
+    if (a) list.push({ img: a, cap: '處理前（標註時）　' + (o['建立時間'] || '') });
+    else { s0 = await shotOf(it); list.push({ img: s0.img, note: s0.note, cap: '處理前（補拍，目前模型；此標註沒有當時截圖）' }); }
+    if (c) list.push({ img: c, cap: '處理後（結案後）　' + (o['結案時間'] || '') });
+  } else {
+    if (c) list.push({ img: c, cap: '處理後（結案後）　' + (o['結案時間'] || '') });
+    else { s0 = await shotOf(it); list.push({ img: s0.img, note: s0.note, cap: '視點畫面（目前模型）' }); }
+  }
+  return { list: list };
+}
+function shotLinks(o) {
+  var L = [], u = function (id) { return 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/view'; };
+  if (o['標註截圖']) L.push('<a target="_blank" href="' + u(o['標註截圖']) + '">標註時</a>');
+  if (o['結案截圖'] && o['結案時間']) L.push('<a target="_blank" href="' + u(o['結案截圖']) + '">結案後</a>');
+  return L.length ? '<div class="meta">截圖：' + L.join('　') + '</div>' : '';
+}
 // 回傳 { img: dataURL|null, note: 文字 }
-async function shotOf(it) {
-  var W = viewer.container.clientWidth, H = viewer.container.clientHeight, w = 960, h = Math.round(w * H / W), k = w / W;
+async function shotOf(it, w0) {
+  var W = viewer.container.clientWidth, H = viewer.container.clientHeight, w = w0 || 960, h = Math.round(w * H / W), k = w / W;
   if (it.type === '標註') {
     var p = annToLocal(it.o, scale, off);
     if (!p) return { img: null, note: '座標無法使用，無截圖' };
@@ -868,17 +951,33 @@ function repRepliesOf(it) {
   if (!list.length && it.o['回覆'] && it.o['回覆單位']) list = [{ '回覆單位': it.o['回覆單位'], '回覆': it.o['回覆'], '回覆時間': '' }];
   return list;
 }
+function imgBlock(sh, e) {
+  var L = sh.list || [];
+  if (!L.length) return '<div class="noimg">無截圖</div>';
+  return '<div class="pair">' + L.map(function (x) {
+    return '<figure>' + (x.img ? '<img src="' + x.img + '">' : '<div class="noimg">' + e(x.note || '無截圖') + '</div>') + '<figcaption>' + e(x.cap || '') + '</figcaption></figure>';
+  }).join('') + '</div>';
+}
 function buildReport(info, shots) {
   var e = esc, now = new Date(), stamp = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2) + ' ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
   var uname = function (u) { return u === '__none' ? '未指定單位' : u; };
   var scope = info.unit === '__all' ? '全部單位' : uname(info.unit);
   var opts = '含視點：' + (info.opt.vps ? '是' : '否') + '　含已結案：' + (info.opt.closed ? '是' : '否');
-  var sum = '<table class="sum"><tr><th>單位</th>' + ROLD.map(function (k) { return '<th>' + RS[k] + '</th>'; }).join('') + '<th>合計</th></tr>' + info.ch.map(function (c) {
-    var cnt = {}; ROLD.forEach(function (k) { cnt[k] = 0; }); c.items.forEach(function (it) { cnt[it.st]++; });
-    return '<tr><td>' + e(uname(c.unit)) + '</td>' + ROLD.map(function (k) { return '<td>' + cnt[k] + '</td>'; }).join('') + '<td><b>' + c.items.length + '</b></td></tr>';
-  }).join('') + '</table>';
-  var body = info.ch.map(function (c, ci) {
-    return '<section class="ch"><h2>' + (ci + 1) + '. ' + e(uname(c.unit)) + '（' + c.items.length + '）</h2>' + c.items.map(function (it) {
+  var seenI = {}, all = [];
+  info.ch.forEach(function (c) { c.items.forEach(function (it) { var k = it.type + it.id; if (!seenI[k]) { seenI[k] = 1; all.push(it); } }); });
+  var anns = all.filter(function (it) { return it.type === '標註'; }).sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0; });
+  var vps = all.filter(function (it) { return it.type !== '標註'; }).sort(function (a, b) {
+    var ra = String(a.o['RFI 編號'] || '~'), rb = String(b.o['RFI 編號'] || '~'); if (ra !== rb) return ra < rb ? -1 : 1;
+    var na = String(a.o['視點名稱'] || ''), nb = String(b.o['視點名稱'] || ''); return na < nb ? -1 : na > nb ? 1 : 0; });
+  var ordered = anns.concat(vps);
+  var no = function (it) { return it.type === '標註' ? it.id : (it.o['RFI 編號'] ? (/^RFI/i.test(it.o['RFI 編號']) ? '' : 'RFI ') + it.o['RFI 編號'] : '視點'); };
+  var cnt = {}; ROLD.forEach(function (k) { cnt[k] = 0; }); ordered.forEach(function (it) { cnt[it.st]++; });
+  var sum = '<table class="sum"><tr>' + ROLD.map(function (k) { return '<th>' + RS[k] + '</th>'; }).join('') + '<th>合計</th></tr><tr>' + ROLD.map(function (k) { return '<td>' + cnt[k] + '</td>'; }).join('') + '<td><b>' + ordered.length + '</b></td></tr></table>' +
+    '<table class="sum idx"><tr><th>編號</th><th>類型</th><th>內容</th><th>狀態</th><th>標註單位</th><th>指定回覆單位</th></tr>' + ordered.map(function (it) {
+      var o = it.o, asg = assignedOf(o);
+      return '<tr><td>' + e(no(it)) + '</td><td>' + it.type + '</td><td style="text-align:left">' + e(it.type === '標註' ? o['標註文字'] : o['視點名稱']) + '</td><td>' + RS[it.st] + '</td><td>' + e(it.type === '標註' ? o['標註單位'] : '') + '</td><td>' + e(asg.length ? asg.join('、') : '未指定') + '</td></tr>';
+    }).join('') + '</table>';
+  var one = function (it, n) {
       var o = it.o, sh = shots[it.type + it.id] || {}, reps = repRepliesOf(it), asg = assignedOf(o), ru = replyUnits(it.type, it.id, o);
       var title = it.type === '標註' ? o['標註文字'] : o['視點名稱'];
       var rows = [];
@@ -888,18 +987,19 @@ function buildReport(info, shots) {
       else { rows.push(['視點群組', o['視點群組']]); if (o['畫面標註文字']) rows.push(['畫面標註', o['畫面標註文字']]); rows.push(['模型版本', o['模型版本']]); if (/^https?:/.test(o._link || '')) rows.push(['正式釋疑', o._link]); }
       rows.push(['指定回覆單位', asg.length ? asg.map(function (u) { return u + (repliedBy(u, ru) ? '（已回覆）' : '（待回覆）'); }).join('、') : '未指定']);
       if (it.st === 'closed') rows.push(['結案', (o['結案時間'] || '') + (o['結案者'] ? '（' + o['結案者'] + '）' : '')]);
-      return '<div class="it st-' + it.st + '"><div class="ih"><span class="chip" style="background:' + RCOL[it.st] + '">' + RS[it.st] + '</span> <span class="ty">' + it.type + '</span> <b>' + e(title) + '</b></div>' +
-        (sh.img ? '<img src="' + sh.img + '">' : '<div class="noimg">' + e(sh.note || '無截圖') + '</div>') +
-        '<table class="kv">' + rows.map(function (r) { return '<tr><th>' + e(r[0]) + '</th><td>' + e(r[1]) + '</td></tr>'; }).join('') + '</table>' +
+      return '<div class="it st-' + it.st + '"><div class="ih"><b class="no">' + e(no(it)) + '</b> <span class="chip" style="background:' + RCOL[it.st] + '">' + RS[it.st] + '</span> <span class="ty">' + it.type + '</span> <b>' + e(title) + '</b></div>' +
+        imgBlock(sh, e) +
+        '<div class="kv">' + rows.map(function (r) { return '<div class="kr' + (/^(指定回覆單位|結案|正式釋疑|畫面標註)$/.test(r[0]) ? ' w' : '') + '"><span class="k">' + e(r[0]) + '</span><span class="v">' + e(r[1]) + '</span></div>'; }).join('') + '</div>' +
         '<div class="rh">回覆紀錄</div>' + (reps.length ? reps.map(function (r) { return '<div class="rp"><b>' + e(r['回覆單位']) + '</b>：' + e(r['回覆']) + '<span>' + e(r['回覆時間']) + '</span></div>'; }).join('') : '<div class="rp none">尚無回覆</div>') + '</div>';
-    }).join('') + '</section>';
-  }).join('');
-  var css = 'body{font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;color:#222;margin:0;padding:24px;max-width:900px;margin:0 auto}h1{color:#1a237e;margin:0 0 4px}h2{color:#1a237e;border-bottom:2px solid #1a237e;padding-bottom:4px;margin-top:28px}.m{color:#666;font-size:13px}.bar{margin:14px 0}button{padding:8px 14px;font:inherit;cursor:pointer}table{border-collapse:collapse}.sum{margin-top:12px;font-size:13px}.sum th,.sum td{border:1px solid #ccc;padding:4px 10px;text-align:center}.sum th{background:#eef}.it{border:1px solid #ccc;border-radius:6px;padding:10px;margin-top:14px;break-inside:avoid;page-break-inside:avoid}.ih{font-size:15px;margin-bottom:6px}.chip{color:#fff;border-radius:9px;padding:1px 9px;font-size:12px}.ty{font-size:12px;color:#666;border:1px solid #bbb;border-radius:4px;padding:0 5px}.it img{display:block;margin:0 auto;max-width:100%;max-height:78mm;border:1px solid #ddd;border-radius:4px}.noimg{background:#f3f3f3;color:#888;text-align:center;padding:30px;border-radius:4px}.kv{width:100%;font-size:12px;margin-top:8px}.kv th{width:110px;text-align:left;color:#666;font-weight:400;vertical-align:top;padding:2px 6px 2px 0}.kv td{padding:2px 0;word-break:break-all}.rh{margin-top:8px;font-weight:700;font-size:12px;color:#1a237e}.rp{background:#f4f4f4;border-radius:4px;padding:5px 8px;margin-top:4px;font-size:13px;white-space:pre-wrap}.rp span{display:block;color:#888;font-size:11px}.rp.none{color:#999}.st-closed{opacity:.8}@media print{.bar{display:none}body{padding:0}.ch{break-before:page}.ch:first-of-type{break-before:auto}@page{size:A4;margin:12mm}}';
+  };
+  var body = (anns.length ? '<section class="ch"><h2>一、標註（依編號排列，共 ' + anns.length + ' 筆）</h2>' + anns.map(one).join('') + '</section>' : '') +
+    (vps.length ? '<section class="ch"><h2>' + (anns.length ? '二' : '一') + '、視點（依 RFI 編號排列，共 ' + vps.length + ' 筆）</h2>' + vps.map(one).join('') + '</section>' : '');
+  var css = 'body{font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;color:#222;margin:0;padding:24px;max-width:900px;margin:0 auto}h1{color:#1a237e;margin:0 0 4px}h2{color:#1a237e;border-bottom:2px solid #1a237e;padding-bottom:4px;margin-top:28px}.m{color:#666;font-size:13px}.bar{margin:14px 0}button{padding:8px 14px;font:inherit;cursor:pointer}table{border-collapse:collapse}.sum{margin-top:12px;font-size:13px}.sum th,.sum td{border:1px solid #ccc;padding:4px 10px;text-align:center}.sum th{background:#eef}.it{border:1px solid #ccc;border-radius:6px;padding:10px;margin-top:14px;break-inside:avoid;page-break-inside:avoid}.ih{font-size:15px;margin-bottom:6px}.no{color:#1a237e;font-size:16px;margin-right:6px}.idx{margin-top:10px;width:100%}.idx td,.idx th{font-size:12px}.chip{color:#fff;border-radius:9px;padding:1px 9px;font-size:12px}.ty{font-size:12px;color:#666;border:1px solid #bbb;border-radius:4px;padding:0 5px}.it img{display:block;margin:0 auto;max-width:100%;max-height:78mm;border:1px solid #ddd;border-radius:4px}.noimg{background:#f3f3f3;color:#888;text-align:center;padding:30px;border-radius:4px}.kv{display:flex;flex-wrap:wrap;font-size:12px;margin-top:8px}.kr{display:flex;width:100%;padding:1px 0}.kr .k{width:110px;flex:none;color:#666}.kr .v{word-break:break-all}.rh{margin-top:8px;font-weight:700;font-size:12px;color:#1a237e}.rp{background:#f4f4f4;border-radius:4px;padding:5px 8px;margin-top:4px;font-size:13px;white-space:pre-wrap}.rp span{display:block;color:#888;font-size:11px}.rp.none{color:#999}.st-closed{opacity:.8}.pair{display:flex;gap:8px;align-items:flex-start}.pair figure{flex:1;margin:0;min-width:0}.pair figcaption{font-size:11px;color:#666;text-align:center;margin-top:3px}.pair .noimg{padding:20px 6px}@media print{.bar{display:none}body{padding:0}.ch{break-before:page}.sum.idx{break-before:page}h2{margin:0 0 6px;font-size:16px}.it{padding:6px 8px;margin-top:6px}.it:nth-child(2n+1){break-after:page}.it img{max-height:70mm}.ih{margin-bottom:3px}.kr:not(.w){width:50%}.kr .k{width:84px}.kv{font-size:11px;margin-top:4px}.rp{font-size:12px;padding:3px 6px}.rh{margin-top:4px}.pair .noimg{padding:12px 6px}@page{size:A4;margin:12mm}}';
   return '<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>2135 模型標註報告 ' + stamp.slice(0, 10) + '</title><style>' + css + '</style></head><body>' +
     '<div class="bar"><button onclick="window.print()">列印／存成 PDF</button></div>' +
     '<div style="display:flex;justify-content:flex-end;gap:12px;margin-bottom:6px"><img style="height:44px" src="https://model-window-3tytipl.sofia0328.chatgpt.site/assets/baf-logo.jpg" alt="九典聯合建築師事務所" onerror="this.style.display=\'none\'"><img style="height:44px" src="https://model-window-3tytipl.sofia0328.chatgpt.site/assets/cpc-logo.png" alt="台灣中油" onerror="this.style.display=\'none\'"><img style="height:44px" src="https://model-window-3tytipl.sofia0328.chatgpt.site/assets/gtri-logo.jpg" alt="台灣中油綠能科技研究所" onerror="this.style.display=\'none\'"></div>' +
-    '<h1>2135 中油綠能研發大樓　模型標註報告</h1><div class="m">產生時間：' + stamp + '　目前模型版本：' + e(modelVer()) + '</div><div class="m">範圍：' + e(scope) + '　' + opts + '</div>' +
-    '<div class="m">同一項目指定給多個單位時，會在各單位章節各出現一次；章節內依狀態排序（待回覆 → 已回覆待確認 → 未指派 → 已結案）。截圖為系統自動取景，標註位置以紅點標示；舊標註以目前模型重拍。</div>' + sum + body + '</body></html>';
+    '<h1>2135 中油綠能研發大樓　模型標註報告</h1><div class="m">產生時間：' + stamp + '　目前模型版本：' + e(modelVer()) + '</div><div class="m">範圍：' + e(scope) + (info.dateTxt ? '　' + e(info.dateTxt) : '') + '　' + opts + '</div>' +
+    '<div class="m">依編號排列，每個項目只出現一次，所屬單位寫在各項目內。已結案的標註並列「處理前（標註時）」與「處理後（結案後）」兩張存檔畫面（同一角度，紅點為標註位置）；沒有存檔畫面的舊標註與視點，由系統以目前模型補拍。</div>' + sum + body + '</body></html>';
 }
 async function runReport() {
   if (repState.run) return;
@@ -909,18 +1009,18 @@ async function runReport() {
   repState.run = true; repState.cancel = false;
   $('#rGo').textContent = '停止'; $('#rGo').onclick = function () { repState.cancel = true; };
   $('#rBarWrap').style.display = 'block'; $('#rOut').style.display = 'none'; $('#rFill').style.width = '0';
-  var saved = null; try { saved = viewer.getState({ viewport: true }); } catch (e) {}
+  var saved = null, savedPl = []; try { saved = viewer.getState({ viewport: true }); savedPl = (viewer.getCutPlanes ? viewer.getCutPlanes() : []).map(function (q) { return [q.x, q.y, q.z, q.w]; }); } catch (e) {}
   var shots = {}, done = 0, seen = {}, list = [];
   info.ch.forEach(function (c) { c.items.forEach(function (it) { var k = it.type + it.id; if (!seen[k]) { seen[k] = 1; list.push(it); } }); });
   for (var i = 0; i < list.length; i++) {
     if (repState.cancel) break;
     var it = list[i];
     $('#rMsg').textContent = '截圖中 ' + (i + 1) + '／' + list.length + '：' + (it.type === '標註' ? it.id : (it.o['視點名稱'] || '視點'));
-    try { shots[it.type + it.id] = await shotOf(it); } catch (e) { shots[it.type + it.id] = { img: null, note: '截圖失敗：' + e.message }; }
+    try { shots[it.type + it.id] = await shotsFor(it); } catch (e) { shots[it.type + it.id] = { list: [{ img: null, note: '截圖失敗：' + e.message, cap: '' }] }; }
     $('#rFill').style.width = ((i + 1) / list.length * 100) + '%';
   }
   // 還原畫面
-  try { setPlanes([]); marks = null; drawMarks(); if (saved) viewer.restoreState(saved, { viewport: true }, true); } catch (e) {}
+  try { setPlanes(savedPl); marks = null; drawMarks(); if (saved) viewer.restoreState(saved, { viewport: true }, true); } catch (e) {}
   drawPins();
   var cancelled = repState.cancel;
   repState.run = false; $('#rGo').textContent = '產生報告'; $('#rGo').onclick = runReport;
@@ -929,7 +1029,7 @@ async function runReport() {
   repState.name = '2135模型標註報告_' + new Date().toISOString().slice(0, 10) + '.html';
   if (repState.url) URL.revokeObjectURL(repState.url);
   repState.url = URL.createObjectURL(new Blob([repState.html], { type: 'text/html' }));
-  var noImg = Object.keys(shots).filter(function (k) { return !shots[k].img; }).length;
+  var noImg = Object.keys(shots).filter(function (k) { return !shots[k].list.some(function (x) { return x.img; }); }).length;
   $('#rMsg').textContent = '完成，共 ' + list.length + ' 項' + (noImg ? '（' + noImg + ' 項沒有截圖）' : '') + '。';
   $('#rOut').style.display = 'flex';
 }
@@ -939,7 +1039,17 @@ $('#repBtn').onclick = function () {
   $('#repBox').classList.add('on'); repRefresh();
 };
 $('#rClose').onclick = function () { if (repState.run) repState.cancel = true; $('#repBox').classList.remove('on'); };
-['#rUnit', '#rVp', '#rClosed'].forEach(function (q) { $(q).onchange = repRefresh; });
+['#rUnit', '#rVp', '#rClosed', '#rDateBy', '#rFrom', '#rTo'].forEach(function (q) { $(q).onchange = repRefresh; });
+document.querySelectorAll('[data-rq]').forEach(function (b) {
+  b.onclick = function () {
+    var f = function (d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }, n = new Date(), k = b.dataset.rq;
+    if (k === 'all') { $('#rFrom').value = ''; $('#rTo').value = ''; }
+    else if (k === 'today') { $('#rFrom').value = f(n); $('#rTo').value = f(n); }
+    else if (k === '7') { var a = new Date(n); a.setDate(a.getDate() - 6); $('#rFrom').value = f(a); $('#rTo').value = f(n); }
+    else { $('#rFrom').value = f(new Date(n.getFullYear(), n.getMonth(), 1)); $('#rTo').value = f(n); }
+    repRefresh();
+  };
+});
 $('#rGo').onclick = runReport;
 $('#rOpen').onclick = function () { window.open(repState.url, '_blank'); };
 $('#rSave').onclick = function () { var a = document.createElement('a'); a.href = repState.url; a.download = repState.name; document.body.appendChild(a); a.click(); a.remove(); };
@@ -1009,7 +1119,13 @@ async function uploadModel() {
   } catch (e) { mLog('✖ ' + e.message); alert('失敗：' + e.message); }
   uploading = false;
 }
-$('#mGo').onclick = uploadModel;
+$('#mGo').onclick = function () {
+  var file = $('#nwdFile').files[0], ver = $('#mVer').value.trim();
+  if (!file) return alert('請先選擇 .nwd 檔');
+  if (!/\.nwd$/i.test(file.name)) return alert('只能上傳 .nwd 檔');
+  if (!ver) return alert('請填模型版本');
+  withAdmin(uploadModel);
+};
 
 /* ----- 上傳 ----- */
 $('#drop').onclick = function () { $('#file').click(); };
@@ -1048,7 +1164,8 @@ function renderPreview(errors) {
     var v = pending[e.target.dataset.i]; v.rfi = /^\s*0+\s*$/.test(e.target.value) ? '00' : (findRfis(e.target.value)[0] || ''); e.target.value = v.rfi; };
   $('#push').onclick = function () {
     busy(this, async function () {
-      var r = await api({ action: 'upload', viewpoints: pending });
+      var r = await withAdmin(function () { return api({ action: 'upload', viewpoints: pending }); });
+      if (!r) return;
       pending = []; $('#preview').innerHTML = '<p class="rep">完成：新增 ' + r.added + ' 筆，更新 ' + r.updated + ' 筆</p>';
       await load();
     });
